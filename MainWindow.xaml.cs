@@ -17,16 +17,40 @@ public partial class MainWindow : Window
 
         RefreshRecentProjects();
         RefreshAllProjects();
+
+        EditorWorkspace.BackRequested += (_, _) => ShowDashboard();
+    }
+
+    private void ShowDashboard()
+    {
+        EditorWorkspace.Visibility = Visibility.Collapsed;
+        MainSidebar.Visibility = Visibility.Visible;
+        MainContentScroll.Visibility = Visibility.Visible;
+
+        DashboardPanel.Visibility = Visibility.Visible;
+        AllProjectsView.Visibility = Visibility.Collapsed;
+
+        RefreshRecentProjects();
+    }
+
+    private void ShowEditor(ProjectInfo project)
+    {
+        EditorWorkspace.LoadProject(project);
+
+        DashboardPanel.Visibility = Visibility.Collapsed;
+        AllProjectsView.Visibility = Visibility.Collapsed;
+
+        MainSidebar.Visibility = Visibility.Collapsed;
+        MainContentScroll.Visibility = Visibility.Collapsed;
+
+        EditorWorkspace.Visibility = Visibility.Visible;
     }
 
     // BERANDA
     private void HomeButton_Click(
         object sender, RoutedEventArgs e)
     {
-        DashboardPanel.Visibility = Visibility.Visible;
-        AllProjectsView.Visibility = Visibility.Collapsed;
-
-        RefreshRecentProjects();
+        ShowDashboard();
     }
 
     // PROYEK BARU
@@ -50,6 +74,8 @@ public partial class MainWindow : Window
 
                 RefreshRecentProjects();
                 RefreshAllProjects();
+
+                ShowEditor(project);
             }
         }
     }
@@ -128,13 +154,7 @@ public partial class MainWindow : Window
         RefreshRecentProjects();
         RefreshAllProjects();
 
-        MessageBox.Show(
-            "Proyek berhasil dibuka!\n\n" +
-            "Nama: " + project.Name +
-            "\nLokasi: " + project.Path,
-            "Project Studio",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
+        ShowEditor(project);
     }
 
     // MEMBUAT DAFTAR PROYEK
