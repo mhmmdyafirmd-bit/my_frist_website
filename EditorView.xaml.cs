@@ -76,6 +76,23 @@ public partial class EditorView : UserControl
     private double rotationY;
     private double rotationZ;
 
+    // Scale Gizmo
+    private ScaleTransform3D cubeScaleTransform =
+        new ScaleTransform3D(1, 1, 1, 0, 1, 0);
+
+    private GeometryModel3D? scaleX;
+    private GeometryModel3D? scaleY;
+    private GeometryModel3D? scaleZ;
+
+    private bool isScaleDragging;
+    private char activeScaleAxis;
+    private Point scaleStartMouse;
+    private double scaleStartValue;
+
+    private double scaleXValue = 1;
+    private double scaleYValue = 1;
+    private double scaleZValue = 1;
+
     public event EventHandler? BackRequested;
 
     public EditorView()
@@ -295,6 +312,8 @@ public partial class EditorView : UserControl
 
         cubeRotationTransform.Rotation = cubeRotation;
 
+        cubeTransform.Children.Add(cubeScaleTransform);
+
         cubeTransform.Children.Add(
             new RotateTransform3D(rotationXTransform, new Point3D(0, 1, 0)));
 
@@ -309,6 +328,7 @@ public partial class EditorView : UserControl
 
         AddMoveGizmo(scene);
         AddRotateGizmo(scene);
+        AddScaleGizmo(scene);
         SetTransformMode("Move");
     }
 
@@ -327,6 +347,10 @@ public partial class EditorView : UserControl
         if (rotateY != null) editorScene.Children.Remove(rotateY);
         if (rotateZ != null) editorScene.Children.Remove(rotateZ);
 
+        if (scaleX != null) editorScene.Children.Remove(scaleX);
+        if (scaleY != null) editorScene.Children.Remove(scaleY);
+        if (scaleZ != null) editorScene.Children.Remove(scaleZ);
+
         if (mode == "Move")
         {
             if (gizmoX != null) editorScene.Children.Add(gizmoX);
@@ -338,6 +362,12 @@ public partial class EditorView : UserControl
             if (rotateX != null) editorScene.Children.Add(rotateX);
             if (rotateY != null) editorScene.Children.Add(rotateY);
             if (rotateZ != null) editorScene.Children.Add(rotateZ);
+        }
+        else if (mode == "Scale")
+        {
+            if (scaleX != null) editorScene.Children.Add(scaleX);
+            if (scaleY != null) editorScene.Children.Add(scaleY);
+            if (scaleZ != null) editorScene.Children.Add(scaleZ);
         }
 
         ConsoleOutput.Text = "Transform Tool: " + mode;
@@ -481,6 +511,33 @@ public partial class EditorView : UserControl
         mesh.TriangleIndices.Add(start);
         mesh.TriangleIndices.Add(start + 1);
         mesh.TriangleIndices.Add(start + 2);
+    }
+
+    // Scale Gizmo
+    private void AddScaleGizmo(Model3DGroup scene)
+    {
+        scaleX = CreateGizmoAxis(
+            new Point3D(0, 1, 0),
+            new Point3D(2.0, 1, 0),
+            Colors.Red);
+
+        scaleY = CreateGizmoAxis(
+            new Point3D(0, 1, 0),
+            new Point3D(0, 3.0, 0),
+            Colors.LimeGreen);
+
+        scaleZ = CreateGizmoAxis(
+            new Point3D(0, 1, 0),
+            new Point3D(0, 1, 2.0),
+            Colors.DodgerBlue);
+
+        scaleX.Transform = cubeTranslation;
+        scaleY.Transform = cubeTranslation;
+        scaleZ.Transform = cubeTranslation;
+
+        scene.Children.Add(scaleX);
+        scene.Children.Add(scaleY);
+        scene.Children.Add(scaleZ);
     }
 
     // Rotate Gizmo
@@ -655,7 +712,10 @@ public partial class EditorView : UserControl
 
         SelectedObjectRotation.Text =
             $"X: {rotationX:F1}°    Y: {rotationY:F1}°    Z: {rotationZ:F1}°";
-        SelectedObjectScale.Text = "X: 1    Y: 1    Z: 1";
+        SelectedObjectScale.Text =
+            $"X: {scaleXValue:F2}    " +
+            $"Y: {scaleYValue:F2}    " +
+            $"Z: {scaleZValue:F2}";
 
         if (selectionChanged)
         {
@@ -752,6 +812,7 @@ public partial class EditorView : UserControl
             Point position = e.GetPosition(SceneViewport);
             char axis = '\0';
             char rotateAxis = '\0';
+            char scaleAxis = '\0';
 
             VisualTreeHelper.HitTest(
                 SceneViewport,
@@ -760,7 +821,13 @@ public partial class EditorView : UserControl
                 {
                     if (result is RayMeshGeometry3DHitTestResult hit)
                     {
-                        if (ReferenceEquals(hit.ModelHit, rotateX))
+                        if (ReferenceEquals(hit.ModelHit, scaleX))
+                            scaleAxis = 'X';
+                        else if (ReferenceEquals(hit.ModelHit, scaleY))
+                            scaleAxis = 'Y';
+                        else if (ReferenceEquals(hit.ModelHit, scaleZ))
+                            scaleAxis = 'Z';
+                        else if (ReferenceEquals(hit.ModelHit, rotateX))
                             rotateAxis = 'X';
                         else if (ReferenceEquals(hit.ModelHit, rotateY))
                             rotateAxis = 'Y';
@@ -773,13 +840,33 @@ public partial class EditorView : UserControl
                         else if (ReferenceEquals(hit.ModelHit, gizmoZ))
                             axis = 'Z';
 
-                        if (rotateAxis != '\0' || axis != '\0')
+                        if (scaleAxis != '\0' ||
+                            rotateAxis != '\0' || axis != '\0')
                             return HitTestResultBehavior.Stop;
                     }
 
                     return HitTestResultBehavior.Continue;
                 },
                 new PointHitTestParameters(position));
+
+            if (scaleAxis != '\0')
+            {
+                isScaleDragging = true;
+                activeScaleAxis = scaleAxis;
+                scaleStartMouse = position;
+
+                scaleStartValue = scaleAxis switch
+                {
+                    'X' => scaleXValue,
+                    'Y' => scaleYValue,
+                    'Z' => scaleZValue,
+                    _ => 1
+                };
+
+                SceneViewport.CaptureMouse();
+                e.Handled = true;
+                return;
+            }
 
             if (rotateAxis != '\0')
             {
@@ -828,6 +915,15 @@ public partial class EditorView : UserControl
         object sender,
         MouseButtonEventArgs e)
     {
+        if (isScaleDragging && e.ChangedButton == MouseButton.Left)
+        {
+            isScaleDragging = false;
+            activeScaleAxis = '\0';
+            SceneViewport.ReleaseMouseCapture();
+            e.Handled = true;
+            return;
+        }
+
         if (isRotateDragging && e.ChangedButton == MouseButton.Left)
         {
             isRotateDragging = false;
@@ -866,6 +962,69 @@ public partial class EditorView : UserControl
         MouseEventArgs e)
     {
         Point current = e.GetPosition(SceneViewport);
+
+        if (isScaleDragging)
+        {
+            Vector3D axis = activeScaleAxis switch
+            {
+                'X' => new Vector3D(1, 0, 0),
+                'Y' => new Vector3D(0, 1, 0),
+                'Z' => new Vector3D(0, 0, 1),
+                _ => new Vector3D()
+            };
+
+            Point start = ProjectPoint(cubePosition);
+            Point end = ProjectPoint(cubePosition + axis);
+
+            Vector projectedAxis = end - start;
+            double lengthSquared =
+                projectedAxis.X * projectedAxis.X +
+                projectedAxis.Y * projectedAxis.Y;
+
+            double amount;
+
+            if (lengthSquared > 0.001)
+            {
+                Vector mouseDelta = current - scaleStartMouse;
+                amount =
+                    (mouseDelta.X * projectedAxis.X +
+                     mouseDelta.Y * projectedAxis.Y) / lengthSquared;
+            }
+            else
+            {
+                amount = -(current.Y - scaleStartMouse.Y) * 0.01;
+            }
+
+            double value = Math.Clamp(
+                scaleStartValue + amount * 0.5,
+                0.05,
+                20.0);
+
+            switch (activeScaleAxis)
+            {
+                case 'X':
+                    scaleXValue = value;
+                    cubeScaleTransform.ScaleX = value;
+                    break;
+
+                case 'Y':
+                    scaleYValue = value;
+                    cubeScaleTransform.ScaleY = value;
+                    break;
+
+                case 'Z':
+                    scaleZValue = value;
+                    cubeScaleTransform.ScaleZ = value;
+                    break;
+            }
+
+            SelectedObjectScale.Text =
+                $"X: {scaleXValue:F2}    " +
+                $"Y: {scaleYValue:F2}    " +
+                $"Z: {scaleZValue:F2}";
+
+            return;
+        }
 
         if (isRotateDragging)
         {
