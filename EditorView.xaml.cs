@@ -312,6 +312,28 @@ public partial class EditorView : UserControl
             end + side,
             end - side);
 
+        // 3D arrow head
+        Vector3D sideUnit = side;
+        sideUnit.Normalize();
+        sideUnit *= 0.14;
+
+        Vector3D secondSide =
+            Vector3D.CrossProduct(direction, sideUnit);
+        secondSide.Normalize();
+        secondSide *= 0.14;
+
+        Point3D baseCenter = end - direction * 0.30;
+
+        Point3D p1 = baseCenter + sideUnit;
+        Point3D p2 = baseCenter - sideUnit;
+        Point3D p3 = baseCenter + secondSide;
+        Point3D p4 = baseCenter - secondSide;
+
+        AddTriangle(mesh, end, p1, p3);
+        AddTriangle(mesh, end, p3, p2);
+        AddTriangle(mesh, end, p2, p4);
+        AddTriangle(mesh, end, p4, p1);
+
         Material material = CreateMaterial(color);
 
         return new GeometryModel3D
@@ -320,6 +342,30 @@ public partial class EditorView : UserControl
             Material = material,
             BackMaterial = material
         };
+    }
+
+    private void AddTriangle(
+        MeshGeometry3D mesh,
+        Point3D a,
+        Point3D b,
+        Point3D c)
+    {
+        int start = mesh.Positions.Count;
+
+        mesh.Positions.Add(a);
+        mesh.Positions.Add(b);
+        mesh.Positions.Add(c);
+
+        Vector3D normal = Vector3D.CrossProduct(b - a, c - a);
+        normal.Normalize();
+
+        mesh.Normals.Add(normal);
+        mesh.Normals.Add(normal);
+        mesh.Normals.Add(normal);
+
+        mesh.TriangleIndices.Add(start);
+        mesh.TriangleIndices.Add(start + 1);
+        mesh.TriangleIndices.Add(start + 2);
     }
 
     private void AddFace(
