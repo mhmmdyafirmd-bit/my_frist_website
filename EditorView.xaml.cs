@@ -12,6 +12,9 @@ public partial class EditorView : UserControl
 {
     private string projectPath = "";
 
+    private Model3DGroup? editorScene;
+    private string transformMode = "Move";
+
     private Point lastMousePosition;
     private Point mouseDownPosition;
     private bool isDragging;
@@ -94,6 +97,7 @@ public partial class EditorView : UserControl
         SceneViewport.Camera = camera;
 
         var scene = new Model3DGroup();
+        editorScene = scene;
 
         scene.Children.Add(
             new AmbientLight(Color.FromRgb(110, 110, 110)));
@@ -305,6 +309,74 @@ public partial class EditorView : UserControl
 
         AddMoveGizmo(scene);
         AddRotateGizmo(scene);
+        SetTransformMode("Move");
+    }
+
+    private void SetTransformMode(string mode)
+    {
+        if (editorScene == null)
+            return;
+
+        transformMode = mode;
+
+        if (gizmoX != null) editorScene.Children.Remove(gizmoX);
+        if (gizmoY != null) editorScene.Children.Remove(gizmoY);
+        if (gizmoZ != null) editorScene.Children.Remove(gizmoZ);
+
+        if (rotateX != null) editorScene.Children.Remove(rotateX);
+        if (rotateY != null) editorScene.Children.Remove(rotateY);
+        if (rotateZ != null) editorScene.Children.Remove(rotateZ);
+
+        if (mode == "Move")
+        {
+            if (gizmoX != null) editorScene.Children.Add(gizmoX);
+            if (gizmoY != null) editorScene.Children.Add(gizmoY);
+            if (gizmoZ != null) editorScene.Children.Add(gizmoZ);
+        }
+        else if (mode == "Rotate")
+        {
+            if (rotateX != null) editorScene.Children.Add(rotateX);
+            if (rotateY != null) editorScene.Children.Add(rotateY);
+            if (rotateZ != null) editorScene.Children.Add(rotateZ);
+        }
+
+        ConsoleOutput.Text = "Transform Tool: " + mode;
+    }
+
+    private void MoveTool_Click(object sender, RoutedEventArgs e)
+    {
+        SetTransformMode("Move");
+    }
+
+    private void RotateTool_Click(object sender, RoutedEventArgs e)
+    {
+        SetTransformMode("Rotate");
+    }
+
+    private void ScaleTool_Click(object sender, RoutedEventArgs e)
+    {
+        SetTransformMode("Scale");
+    }
+
+    private void EditorView_PreviewKeyDown(
+        object sender,
+        KeyEventArgs e)
+    {
+        if (e.Key == Key.W)
+        {
+            SetTransformMode("Move");
+            e.Handled = true;
+        }
+        else if (e.Key == Key.E)
+        {
+            SetTransformMode("Rotate");
+            e.Handled = true;
+        }
+        else if (e.Key == Key.R)
+        {
+            SetTransformMode("Scale");
+            e.Handled = true;
+        }
     }
 
     private void AddMoveGizmo(Model3DGroup scene)
@@ -672,6 +744,8 @@ public partial class EditorView : UserControl
         object sender,
         MouseButtonEventArgs e)
     {
+        SceneViewport.Focus();
+
         if (e.ChangedButton == MouseButton.Left &&
             selectedObject == "Cube")
         {
