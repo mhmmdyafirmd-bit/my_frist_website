@@ -43,6 +43,36 @@ public partial class EditorView : UserControl
     private Point gizmoStartMouse;
     private Point3D gizmoStartPosition;
 
+    // Rotate Gizmo
+    private AxisAngleRotation3D cubeRotation =
+        new AxisAngleRotation3D(new Vector3D(0, 1, 0), 0);
+
+    private RotateTransform3D cubeRotationTransform =
+        new RotateTransform3D(
+            new AxisAngleRotation3D(new Vector3D(0, 1, 0), 0),
+            new Point3D(0, 1, 0));
+
+    private Transform3DGroup cubeTransform = new Transform3DGroup();
+
+    private AxisAngleRotation3D rotationXTransform =
+        new AxisAngleRotation3D(new Vector3D(1, 0, 0), 0);
+
+    private AxisAngleRotation3D rotationZTransform =
+        new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
+
+    private bool isRotateDragging;
+    private char activeRotateAxis;
+    private Point rotateStartMouse;
+    private double rotateStartAngle;
+
+    private GeometryModel3D? rotateX;
+    private GeometryModel3D? rotateY;
+    private GeometryModel3D? rotateZ;
+
+    private double rotationX;
+    private double rotationY;
+    private double rotationZ;
+
     public event EventHandler? BackRequested;
 
     public EditorView()
@@ -256,12 +286,25 @@ public partial class EditorView : UserControl
             Geometry = mesh,
             Material = cubeMaterial,
             BackMaterial = cubeMaterial,
-            Transform = cubeTranslation
+            Transform = cubeTransform
         };
+
+        cubeRotationTransform.Rotation = cubeRotation;
+
+        cubeTransform.Children.Add(
+            new RotateTransform3D(rotationXTransform, new Point3D(0, 1, 0)));
+
+        cubeTransform.Children.Add(cubeRotationTransform);
+
+        cubeTransform.Children.Add(
+            new RotateTransform3D(rotationZTransform, new Point3D(0, 1, 0)));
+
+        cubeTransform.Children.Add(cubeTranslation);
 
         scene.Children.Add(cubeModel);
 
         AddMoveGizmo(scene);
+        AddRotateGizmo(scene);
     }
 
     private void AddMoveGizmo(Model3DGroup scene)
@@ -368,6 +411,94 @@ public partial class EditorView : UserControl
         mesh.TriangleIndices.Add(start + 2);
     }
 
+    // Rotate Gizmo
+    private void AddRotateGizmo(Model3DGroup scene)
+    {
+        rotateX = CreateRotateRing(
+            new Vector3D(1, 0, 0), Colors.Red);
+
+        rotateY = CreateRotateRing(
+            new Vector3D(0, 1, 0), Colors.LimeGreen);
+
+        rotateZ = CreateRotateRing(
+            new Vector3D(0, 0, 1), Colors.DodgerBlue);
+
+        scene.Children.Add(rotateX);
+        scene.Children.Add(rotateY);
+        scene.Children.Add(rotateZ);
+    }
+
+    private GeometryModel3D CreateRotateRing(
+        Vector3D normal,
+        Color color)
+    {
+        normal.Normalize();
+
+        Vector3D u = Vector3D.CrossProduct(
+            normal, new Vector3D(0, 0, 1));
+
+        if (u.Length < 0.001)
+            u = Vector3D.CrossProduct(
+                normal, new Vector3D(1, 0, 0));
+
+        u.Normalize();
+
+        Vector3D v = Vector3D.CrossProduct(normal, u);
+        v.Normalize();
+
+        var mesh = new MeshGeometry3D();
+
+        const int segments = 64;
+        const int sides = 6;
+
+        const double radius = 1.48;
+        const double thickness = 0.025;
+
+        Point3D center = new Point3D(0, 1, 0);
+
+        for (int i = 0; i < segments; i++)
+        {
+            double a1 = 2 * Math.PI * i / segments;
+            double a2 = 2 * Math.PI * (i + 1) / segments;
+
+            for (int j = 0; j < sides; j++)
+            {
+                double b1 = 2 * Math.PI * j / sides;
+                double b2 = 2 * Math.PI * (j + 1) / sides;
+
+                Point3D P(double a, double b)
+                {
+                    Vector3D radial =
+                        u * Math.Cos(a) + v * Math.Sin(a);
+
+                    Vector3D tube =
+                        radial * (radius + thickness * Math.Cos(b)) +
+                        normal * (thickness * Math.Sin(b));
+
+                    return center + tube;
+                }
+
+                Point3D p1 = P(a1, b1);
+                Point3D p2 = P(a2, b1);
+                Point3D p3 = P(a2, b2);
+                Point3D p4 = P(a1, b2);
+
+                AddTriangle(mesh, p1, p2, p3);
+                AddTriangle(mesh, p1, p3, p4);
+            }
+        }
+
+        Material material = CreateMaterial(color);
+
+        return new GeometryModel3D
+        {
+            Geometry = mesh,
+            Material = material,
+            BackMaterial = material,
+            Transform = cubeTranslation
+        };
+    }
+
     private void AddFace(
         MeshGeometry3D mesh,
         Point3D a, Point3D b, Point3D c, Point3D d,
@@ -450,7 +581,8 @@ public partial class EditorView : UserControl
             _ => "-"
         };
 
-        SelectedObjectRotation.Text = "X: 0    Y: 0    Z: 0";
+        SelectedObjectRotation.Text =
+            $"X: {rotationX:F1}°    Y: {rotationY:F1}°    Z: {rotationZ:F1}°";
         SelectedObjectScale.Text = "X: 1    Y: 1    Z: 1";
 
         if (selectionChanged)
@@ -545,6 +677,7 @@ public partial class EditorView : UserControl
         {
             Point position = e.GetPosition(SceneViewport);
             char axis = '\0';
+            char rotateAxis = '\0';
 
             VisualTreeHelper.HitTest(
                 SceneViewport,
@@ -553,20 +686,45 @@ public partial class EditorView : UserControl
                 {
                     if (result is RayMeshGeometry3DHitTestResult hit)
                     {
-                        if (ReferenceEquals(hit.ModelHit, gizmoX))
+                        if (ReferenceEquals(hit.ModelHit, rotateX))
+                            rotateAxis = 'X';
+                        else if (ReferenceEquals(hit.ModelHit, rotateY))
+                            rotateAxis = 'Y';
+                        else if (ReferenceEquals(hit.ModelHit, rotateZ))
+                            rotateAxis = 'Z';
+                        else if (ReferenceEquals(hit.ModelHit, gizmoX))
                             axis = 'X';
                         else if (ReferenceEquals(hit.ModelHit, gizmoY))
                             axis = 'Y';
                         else if (ReferenceEquals(hit.ModelHit, gizmoZ))
                             axis = 'Z';
 
-                        if (axis != '\0')
+                        if (rotateAxis != '\0' || axis != '\0')
                             return HitTestResultBehavior.Stop;
                     }
 
                     return HitTestResultBehavior.Continue;
                 },
                 new PointHitTestParameters(position));
+
+            if (rotateAxis != '\0')
+            {
+                isRotateDragging = true;
+                activeRotateAxis = rotateAxis;
+                rotateStartMouse = position;
+
+                rotateStartAngle = rotateAxis switch
+                {
+                    'X' => rotationX,
+                    'Y' => rotationY,
+                    'Z' => rotationZ,
+                    _ => 0
+                };
+
+                SceneViewport.CaptureMouse();
+                e.Handled = true;
+                return;
+            }
 
             if (axis != '\0')
             {
@@ -596,6 +754,15 @@ public partial class EditorView : UserControl
         object sender,
         MouseButtonEventArgs e)
     {
+        if (isRotateDragging && e.ChangedButton == MouseButton.Left)
+        {
+            isRotateDragging = false;
+            activeRotateAxis = '\0';
+            SceneViewport.ReleaseMouseCapture();
+            e.Handled = true;
+            return;
+        }
+
         if (isGizmoDragging && e.ChangedButton == MouseButton.Left)
         {
             isGizmoDragging = false;
@@ -625,6 +792,38 @@ public partial class EditorView : UserControl
         MouseEventArgs e)
     {
         Point current = e.GetPosition(SceneViewport);
+
+        if (isRotateDragging)
+        {
+            double rotateDx = current.X - rotateStartMouse.X;
+            double rotateDy = current.Y - rotateStartMouse.Y;
+            double angle = rotateStartAngle + (rotateDx - rotateDy) * 0.7;
+
+            switch (activeRotateAxis)
+            {
+                case 'X':
+                    rotationX = angle;
+                    rotationXTransform.Angle = angle;
+                    break;
+
+                case 'Y':
+                    rotationY = angle;
+                    cubeRotation.Angle = angle;
+                    break;
+
+                case 'Z':
+                    rotationZ = angle;
+                    rotationZTransform.Angle = angle;
+                    break;
+            }
+
+            SelectedObjectRotation.Text =
+                $"X: {rotationX:F1}°    " +
+                $"Y: {rotationY:F1}°    " +
+                $"Z: {rotationZ:F1}°";
+
+            return;
+        }
 
         if (isGizmoDragging)
         {
