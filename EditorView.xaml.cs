@@ -30,6 +30,19 @@ public partial class EditorView : UserControl
 
     private string selectedObject = "";
 
+    // Move Gizmo
+    private Point3D cubePosition = new Point3D(0, 1, 0);
+    private TranslateTransform3D cubeTranslation = new TranslateTransform3D();
+
+    private GeometryModel3D? gizmoX;
+    private GeometryModel3D? gizmoY;
+    private GeometryModel3D? gizmoZ;
+
+    private bool isGizmoDragging;
+    private char activeGizmoAxis;
+    private Point gizmoStartMouse;
+    private Point3D gizmoStartPosition;
+
     public event EventHandler? BackRequested;
 
     public EditorView()
@@ -242,10 +255,71 @@ public partial class EditorView : UserControl
         {
             Geometry = mesh,
             Material = cubeMaterial,
-            BackMaterial = cubeMaterial
+            BackMaterial = cubeMaterial,
+            Transform = cubeTranslation
         };
 
         scene.Children.Add(cubeModel);
+
+        AddMoveGizmo(scene);
+    }
+
+    private void AddMoveGizmo(Model3DGroup scene)
+    {
+        gizmoX = CreateGizmoAxis(
+            new Point3D(0, 1, 0),
+            new Point3D(2.2, 1, 0),
+            Colors.Red);
+
+        gizmoY = CreateGizmoAxis(
+            new Point3D(0, 1, 0),
+            new Point3D(0, 3.2, 0),
+            Colors.LimeGreen);
+
+        gizmoZ = CreateGizmoAxis(
+            new Point3D(0, 1, 0),
+            new Point3D(0, 1, 2.2),
+            Colors.DodgerBlue);
+
+        scene.Children.Add(gizmoX);
+        scene.Children.Add(gizmoY);
+        scene.Children.Add(gizmoZ);
+    }
+
+    private GeometryModel3D CreateGizmoAxis(
+        Point3D start,
+        Point3D end,
+        Color color)
+    {
+        var mesh = new MeshGeometry3D();
+
+        Vector3D direction = end - start;
+        direction.Normalize();
+
+        Vector3D side = Vector3D.CrossProduct(
+            direction, new Vector3D(0, 0, 1));
+
+        if (side.Length < 0.001)
+            side = Vector3D.CrossProduct(
+                direction, new Vector3D(1, 0, 0));
+
+        side.Normalize();
+        side *= 0.045;
+
+        AddQuad(mesh,
+            start - side,
+            start + side,
+            end + side,
+            end - side);
+
+        Material material = CreateMaterial(color);
+
+        return new GeometryModel3D
+        {
+            Geometry = mesh,
+            Material = material,
+            BackMaterial = material
+        };
     }
 
     private void AddFace(
@@ -300,6 +374,7 @@ public partial class EditorView : UserControl
 
     private void SelectObject(string name)
     {
+        bool selectionChanged = selectedObject != name;
         selectedObject = name;
 
         if (cubeModel != null)
@@ -323,7 +398,7 @@ public partial class EditorView : UserControl
 
         SelectedObjectPosition.Text = name switch
         {
-            "Cube" => "X: 0    Y: 1    Z: 0",
+            "Cube" => $"X: {cubePosition.X:F2}    Y: {cubePosition.Y:F2}    Z: {cubePosition.Z:F2}",
             "Camera" => "X: -    Y: -    Z: -",
             "Directional Light" => "X: -    Y: -    Z: -",
             _ => "-"
@@ -332,9 +407,12 @@ public partial class EditorView : UserControl
         SelectedObjectRotation.Text = "X: 0    Y: 0    Z: 0";
         SelectedObjectScale.Text = "X: 1    Y: 1    Z: 1";
 
-        ConsoleOutput.Text +=
-            Environment.NewLine +
-            "Selected object: " + name;
+        if (selectionChanged)
+        {
+            ConsoleOutput.Text +=
+                Environment.NewLine +
+                "Selected object: " + name;
+        }
     }
 
     private void SceneHierarchy_SelectedItemChanged(
@@ -416,6 +494,46 @@ public partial class EditorView : UserControl
         object sender,
         MouseButtonEventArgs e)
     {
+        if (e.ChangedButton == MouseButton.Left &&
+            selectedObject == "Cube")
+        {
+            Point position = e.GetPosition(SceneViewport);
+            char axis = '\0';
+
+            VisualTreeHelper.HitTest(
+                SceneViewport,
+                null,
+                result =>
+                {
+                    if (result is RayMeshGeometry3DHitTestResult hit)
+                    {
+                        if (ReferenceEquals(hit.ModelHit, gizmoX))
+                            axis = 'X';
+                        else if (ReferenceEquals(hit.ModelHit, gizmoY))
+                            axis = 'Y';
+                        else if (ReferenceEquals(hit.ModelHit, gizmoZ))
+                            axis = 'Z';
+
+                        if (axis != '\0')
+                            return HitTestResultBehavior.Stop;
+                    }
+
+                    return HitTestResultBehavior.Continue;
+                },
+                new PointHitTestParameters(position));
+
+            if (axis != '\0')
+            {
+                isGizmoDragging = true;
+                activeGizmoAxis = axis;
+                gizmoStartMouse = position;
+                gizmoStartPosition = cubePosition;
+                SceneViewport.CaptureMouse();
+                e.Handled = true;
+                return;
+            }
+        }
+
         if (e.ChangedButton == MouseButton.Left ||
             e.ChangedButton == MouseButton.Middle ||
             e.ChangedButton == MouseButton.Right)
@@ -432,6 +550,15 @@ public partial class EditorView : UserControl
         object sender,
         MouseButtonEventArgs e)
     {
+        if (isGizmoDragging && e.ChangedButton == MouseButton.Left)
+        {
+            isGizmoDragging = false;
+            activeGizmoAxis = '\0';
+            SceneViewport.ReleaseMouseCapture();
+            e.Handled = true;
+            return;
+        }
+
         if (e.ChangedButton == MouseButton.Left)
         {
             Point current = e.GetPosition(SceneViewport);
@@ -451,10 +578,48 @@ public partial class EditorView : UserControl
         object sender,
         MouseEventArgs e)
     {
+        Point current = e.GetPosition(SceneViewport);
+
+        if (isGizmoDragging)
+        {
+            Vector3D axis = activeGizmoAxis switch
+            {
+                'X' => new Vector3D(1, 0, 0),
+                'Y' => new Vector3D(0, 1, 0),
+                'Z' => new Vector3D(0, 0, 1),
+                _ => new Vector3D()
+            };
+
+            Point start = ProjectPoint(gizmoStartPosition);
+            Point end = ProjectPoint(gizmoStartPosition + axis);
+
+            Vector delta = end - start;
+            double lengthSquared = delta.X * delta.X + delta.Y * delta.Y;
+
+            if (lengthSquared > 0.001)
+            {
+                Vector mouseDelta = current - gizmoStartMouse;
+                double amount =
+                    (mouseDelta.X * delta.X +
+                     mouseDelta.Y * delta.Y) / lengthSquared;
+
+                cubePosition = gizmoStartPosition + axis * amount;
+
+                cubeTranslation.OffsetX = cubePosition.X;
+                cubeTranslation.OffsetY = cubePosition.Y - 1;
+                cubeTranslation.OffsetZ = cubePosition.Z;
+
+                SelectedObjectPosition.Text =
+                    $"X: {cubePosition.X:F2}    " +
+                    $"Y: {cubePosition.Y:F2}    " +
+                    $"Z: {cubePosition.Z:F2}";
+            }
+
+            return;
+        }
+
         if (!isDragging)
             return;
-
-        Point current = e.GetPosition(SceneViewport);
 
         double dx = current.X - lastMousePosition.X;
         double dy = current.Y - lastMousePosition.Y;
@@ -488,6 +653,34 @@ public partial class EditorView : UserControl
         }
 
         UpdateCamera();
+    }
+
+    private Point ProjectPoint(Point3D point)
+    {
+        Vector3D forward = camera.LookDirection;
+        forward.Normalize();
+
+        Vector3D right = Vector3D.CrossProduct(
+            forward, camera.UpDirection);
+        right.Normalize();
+
+        Vector3D up = Vector3D.CrossProduct(right, forward);
+        up.Normalize();
+
+        Vector3D relative = point - camera.Position;
+        double depth = Vector3D.DotProduct(relative, forward);
+
+        if (depth <= 0.001)
+            return new Point(-10000, -10000);
+
+        double focal = SceneViewport.ActualHeight /
+            (2 * Math.Tan(camera.FieldOfView * Math.PI / 360));
+
+        return new Point(
+            SceneViewport.ActualWidth / 2 +
+                Vector3D.DotProduct(relative, right) * focal / depth,
+            SceneViewport.ActualHeight / 2 -
+                Vector3D.DotProduct(relative, up) * focal / depth);
     }
 
     private void Viewport_MouseWheel(
