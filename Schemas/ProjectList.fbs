@@ -1,0 +1,17 @@
+namespace ProjectStudio.Data;
+
+table ProjectEntry {
+    name:string;
+    path:string;
+    version:string;
+    last_opened_unix_ms:long;
+}
+
+table ProjectList {
+    projects:[ProjectEntry];
+}
+
+root_type ProjectList;
+
+file_identifier "PSPL";
+file_extension "dat";

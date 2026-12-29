@@ -1,0 +1,14 @@
+namespace ProjectStudio.Data;
+
+table ProjectInfo {
+    name:string;
+    path:string;
+    version:string;
+    created_at_unix_ms:long;
+    last_opened_unix_ms:long;
+}
+
+root_type ProjectInfo;
+
+file_identifier "PSPJ";
+file_extension "dat";

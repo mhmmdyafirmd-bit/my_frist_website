@@ -1,9 +1,12 @@
-
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using Google.FlatBuffers;
+using FlatProjectInfo = ProjectStudio.Data.ProjectInfo;
+using FlatProjectEntry = ProjectStudio.Data.ProjectEntry;
+using FlatProjectList = ProjectStudio.Data.ProjectList;
 
 namespace ProjectStudio;
 
@@ -19,14 +22,19 @@ public static class ProjectManager
 {
     private static readonly string AppFolder =
         System.IO.Path.Combine(
-            Environment.GetFolderPath(
-                Environment.SpecialFolder.ApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "ProjectStudio");
 
     private static readonly string RecentFile =
-        System.IO.Path.Combine(AppFolder, "recent-projects.json");
+        System.IO.Path.Combine(AppFolder, "recent-projects.dat");
 
     private static readonly string AllProjectsFile =
+        System.IO.Path.Combine(AppFolder, "all-projects.dat");
+
+    private static readonly string LegacyRecentFile =
+        System.IO.Path.Combine(AppFolder, "recent-projects.json");
+
+    private static readonly string LegacyAllProjectsFile =
         System.IO.Path.Combine(AppFolder, "all-projects.json");
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -34,28 +42,84 @@ public static class ProjectManager
         WriteIndented = true
     };
 
-    public static ProjectInfo? LoadProject(string folder)
+    private static long ToUnixMs(DateTime value)
     {
-        string file = System.IO.Path.Combine(folder, "project.json");
+        return new DateTimeOffset(value).ToUnixTimeMilliseconds();
+    }
 
-        if (!File.Exists(file))
-            return null;
+    private static DateTime FromUnixMs(long value)
+    {
+        if (value <= 0)
+            return DateTime.MinValue;
 
         try
         {
-            using JsonDocument document =
-                JsonDocument.Parse(File.ReadAllText(file));
+            return DateTimeOffset.FromUnixTimeMilliseconds(value).LocalDateTime;
+        }
+        catch
+        {
+            return DateTime.MinValue;
+        }
+    }
 
-            var root = document.RootElement;
+    // Membuat metadata proyek baru dalam format FlatBuffers.
+    public static void CreateProjectMetadata(
+        string folder,
+        string name,
+        string version = "1.0")
+    {
+        Directory.CreateDirectory(folder);
+
+        var now = DateTime.Now;
+        var builder = new FlatBufferBuilder(1024);
+
+        var nameOffset = builder.CreateString(name);
+        var pathOffset = builder.CreateString(
+            System.IO.Path.GetFullPath(folder));
+        var versionOffset = builder.CreateString(version);
+
+        var metadata = FlatProjectInfo.CreateProjectInfo(
+            builder,
+            nameOffset,
+            pathOffset,
+            versionOffset,
+            ToUnixMs(now),
+            ToUnixMs(now));
+
+        FlatProjectInfo.FinishProjectInfoBuffer(builder, metadata);
+
+        File.WriteAllBytes(
+            System.IO.Path.Combine(folder, "project.dat"),
+            builder.SizedByteArray());
+    }
+
+    private static ProjectInfo? ReadFlatMetadata(string file, string folder)
+    {
+        try
+        {
+            if (!File.Exists(file))
+                return null;
+
+            var buffer = new ByteBuffer(File.ReadAllBytes(file));
+
+            if (!FlatProjectInfo.ProjectInfoBufferHasIdentifier(buffer))
+                return null;
+
+            var data = FlatProjectInfo.GetRootAsProjectInfo(buffer);
+
+            if (string.IsNullOrWhiteSpace(data.Name))
+                return null;
 
             return new ProjectInfo
             {
-                Name = root.GetProperty("name").GetString() ?? "",
-                Path = folder,
-                Version = root.TryGetProperty("version", out var version)
-                    ? version.GetString() ?? "1.0"
-                    : "1.0",
-                LastOpened = DateTime.Now
+                Name = data.Name,
+                Path = string.IsNullOrWhiteSpace(data.Path)
+                    ? folder
+                    : data.Path,
+                Version = string.IsNullOrWhiteSpace(data.Version)
+                    ? "1.0"
+                    : data.Version,
+                LastOpened = FromUnixMs(data.LastOpenedUnixMs)
             };
         }
         catch
@@ -64,7 +128,79 @@ public static class ProjectManager
         }
     }
 
-    private static List<ProjectInfo> ReadProjects(string file)
+    // Membaca project.dat terlebih dahulu, kemudian project.json lama.
+    public static ProjectInfo? LoadProject(string folder)
+    {
+        string fullFolder;
+
+        try
+        {
+            fullFolder = System.IO.Path.GetFullPath(folder);
+        }
+        catch
+        {
+            return null;
+        }
+
+        if (!Directory.Exists(fullFolder))
+            return null;
+
+        string flatFile =
+            System.IO.Path.Combine(fullFolder, "project.dat");
+
+        var flatProject = ReadFlatMetadata(flatFile, fullFolder);
+
+        if (flatProject != null)
+            return flatProject;
+
+        string jsonFile =
+            System.IO.Path.Combine(fullFolder, "project.json");
+
+        if (!File.Exists(jsonFile))
+            return null;
+
+        try
+        {
+            using JsonDocument document =
+                JsonDocument.Parse(File.ReadAllText(jsonFile));
+
+            var root = document.RootElement;
+
+            var project = new ProjectInfo
+            {
+                Name = root.GetProperty("name").GetString() ?? "",
+                Path = fullFolder,
+                Version = root.TryGetProperty("version", out var version)
+                    ? version.GetString() ?? "1.0"
+                    : "1.0",
+                LastOpened = DateTime.Now
+            };
+
+            if (string.IsNullOrWhiteSpace(project.Name))
+                return null;
+
+            // Migrasi metadata JSON ke FlatBuffers.
+            try
+            {
+                CreateProjectMetadata(
+                    fullFolder,
+                    project.Name,
+                    project.Version);
+            }
+            catch
+            {
+                // JSON lama tetap dipertahankan jika migrasi gagal.
+            }
+
+            return project;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static List<ProjectInfo> ReadLegacyProjects(string file)
     {
         try
         {
@@ -80,15 +216,88 @@ public static class ProjectManager
         }
     }
 
+    private static List<ProjectInfo> ReadProjects(
+        string flatFile,
+        string legacyFile)
+    {
+        try
+        {
+            if (File.Exists(flatFile))
+            {
+                var buffer = new ByteBuffer(File.ReadAllBytes(flatFile));
+
+                if (FlatProjectList.ProjectListBufferHasIdentifier(buffer))
+                {
+                    var data = FlatProjectList.GetRootAsProjectList(buffer);
+                    var result = new List<ProjectInfo>();
+
+                    for (int i = 0; i < data.ProjectsLength; i++)
+                    {
+                        var entry = data.Projects(i);
+
+                        if (!entry.HasValue)
+                            continue;
+
+                        var item = entry.Value;
+
+                        result.Add(new ProjectInfo
+                        {
+                            Name = item.Name ?? "",
+                            Path = item.Path ?? "",
+                            Version = item.Version ?? "1.0",
+                            LastOpened = FromUnixMs(item.LastOpenedUnixMs)
+                        });
+                    }
+
+                    return result;
+                }
+            }
+        }
+        catch
+        {
+            // Jika file FlatBuffers rusak, coba baca JSON lama.
+        }
+
+        return ReadLegacyProjects(legacyFile);
+    }
+
     private static void SaveProjects(
         string file,
         List<ProjectInfo> projects)
     {
         Directory.CreateDirectory(AppFolder);
 
-        File.WriteAllText(
-            file,
-            JsonSerializer.Serialize(projects, JsonOptions));
+        var builder = new FlatBufferBuilder(1024);
+
+        var entries = new Offset<FlatProjectEntry>[projects.Count];
+
+        for (int i = 0; i < projects.Count; i++)
+        {
+            var project = projects[i];
+
+            var nameOffset = builder.CreateString(project.Name ?? "");
+            var pathOffset = builder.CreateString(project.Path ?? "");
+            var versionOffset = builder.CreateString(project.Version ?? "1.0");
+
+            entries[i] = FlatProjectEntry.CreateProjectEntry(
+                builder,
+                nameOffset,
+                pathOffset,
+                versionOffset,
+                ToUnixMs(project.LastOpened));
+        }
+
+        var vector = FlatProjectList.CreateProjectsVector(
+            builder,
+            entries);
+
+        var list = FlatProjectList.CreateProjectList(
+            builder,
+            vector);
+
+        FlatProjectList.FinishProjectListBuffer(builder, list);
+
+        File.WriteAllBytes(file, builder.SizedByteArray());
     }
 
     private static List<ProjectInfo> FilterValidProjects(
@@ -98,8 +307,8 @@ public static class ProjectManager
             .Where(p =>
                 !string.IsNullOrWhiteSpace(p.Path) &&
                 Directory.Exists(p.Path) &&
-                File.Exists(System.IO.Path.Combine(
-                    p.Path, "project.json")))
+                (File.Exists(System.IO.Path.Combine(p.Path, "project.dat")) ||
+                 File.Exists(System.IO.Path.Combine(p.Path, "project.json"))))
             .GroupBy(
                 p => p.Path,
                 StringComparer.OrdinalIgnoreCase)
@@ -109,16 +318,34 @@ public static class ProjectManager
 
     public static List<ProjectInfo> GetRecentProjects()
     {
-        return FilterValidProjects(ReadProjects(RecentFile))
+        var projects = ReadProjects(RecentFile, LegacyRecentFile);
+
+        var valid = FilterValidProjects(projects)
             .OrderByDescending(p => p.LastOpened)
             .Take(20)
             .ToList();
+
+        try
+        {
+            SaveProjects(RecentFile, valid);
+        }
+        catch
+        {
+            // Jangan gagalkan aplikasi jika penyimpanan riwayat gagal.
+        }
+
+        return valid;
     }
 
     public static List<ProjectInfo> GetAllProjects()
     {
-        var allProjects = ReadProjects(AllProjectsFile);
-        var recentProjects = ReadProjects(RecentFile);
+        var allProjects = ReadProjects(
+            AllProjectsFile,
+            LegacyAllProjectsFile);
+
+        var recentProjects = ReadProjects(
+            RecentFile,
+            LegacyRecentFile);
 
         allProjects.AddRange(recentProjects);
 
@@ -158,7 +385,9 @@ public static class ProjectManager
                 RecentFile,
                 recentProjects.Take(20).ToList());
 
-            var allProjects = ReadProjects(AllProjectsFile);
+            var allProjects = ReadProjects(
+                AllProjectsFile,
+                LegacyAllProjectsFile);
 
             allProjects.RemoveAll(p =>
                 string.Equals(
@@ -182,7 +411,9 @@ public static class ProjectManager
     {
         try
         {
-            var recentProjects = ReadProjects(RecentFile);
+            var recentProjects = ReadProjects(
+                RecentFile,
+                LegacyRecentFile);
 
             recentProjects.RemoveAll(p =>
                 string.Equals(
@@ -192,7 +423,9 @@ public static class ProjectManager
 
             SaveProjects(RecentFile, recentProjects);
 
-            var allProjects = ReadProjects(AllProjectsFile);
+            var allProjects = ReadProjects(
+                AllProjectsFile,
+                LegacyAllProjectsFile);
 
             allProjects.RemoveAll(p =>
                 string.Equals(

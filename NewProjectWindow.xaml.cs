@@ -72,14 +72,10 @@ public partial class NewProjectWindow : Window
         {
             Directory.CreateDirectory(projectPath);
 
-            File.WriteAllText(
-                Path.Combine(projectPath, "project.json"),
-                "{\n" +
-                "  \"name\": \"" + name.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\",\n" +
-                "  \"version\": \"1.0\",\n" +
-                "  \"created\": \"" + DateTime.Now.ToString("O") + "\"\n" +
-                "}"
-            );
+            ProjectManager.CreateProjectMetadata(
+                projectPath,
+                name,
+                "1.0");
 
             CreatedProjectPath = projectPath;
 

@@ -457,3 +457,47 @@ https://github.com/mhmmdyafirmd-bit/my_frist_website
 ---
 
 **Project Studio** — 3D Game Engine Editor in Development.
+
+
+---
+
+## 13. Sistem Penyimpanan FlatBuffers
+
+Project Studio menggunakan FlatBuffers untuk menyimpan metadata proyek dan daftar proyek dalam format biner.
+
+### 13.1 File Penyimpanan
+
+| File | Fungsi |
+|---|---|
+| `project.dat` | Metadata proyek |
+| `recent-projects.dat` | Daftar proyek terbaru |
+| `all-projects.dat` | Daftar seluruh proyek |
+
+### 13.2 Schema
+
+Schema berada di direktori `Schemas/`:
+
+- `ProjectInfo.fbs`
+- `ProjectList.fbs`
+
+Kode C# hasil generator berada di `Generated/Schemas/ProjectStudio/Data/`.
+
+### 13.3 Generate Kode C#
+
+Persyaratan:
+
+- .NET SDK sesuai target proyek.
+- FlatBuffers Compiler versi 2.0.8.
+- Google.FlatBuffers NuGet versi 25.2.10.
+
+Untuk membuat ulang kode C# dari schema, jalankan perintah berikut dari direktori utama repository:
+
+`./Tools/generate-flatbuffers.sh`
+
+Generator membuat kode C# dan menerapkan penyesuaian kompatibilitas runtime.
+
+### 13.4 Kompatibilitas JSON
+
+Project Studio tetap mendukung metadata proyek lama dalam format `project.json`.
+
+Ketika proyek lama dibuka, aplikasi dapat membaca JSON dan membuat `project.dat` sebagai format baru. File JSON lama tetap dipertahankan selama proses migrasi.
