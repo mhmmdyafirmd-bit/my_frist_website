@@ -93,6 +93,12 @@
                                        FontWeight="Bold"
                                        VerticalAlignment="Center"/>
 
+                            <Button Content="Reset Transform"
+                                    DockPanel.Dock="Right"
+                                    Padding="10,2"
+                                    Margin="3"
+                                    Click="ResetTransform_Click"/>
+
                             <Button Content="Reset Camera"
                                     DockPanel.Dock="Right"
                                     Padding="10,2"

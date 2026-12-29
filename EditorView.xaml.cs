@@ -88,6 +88,9 @@ public partial class EditorView : UserControl
     private char activeScaleAxis;
     private Point scaleStartMouse;
     private double scaleStartValue;
+    private double scaleStartX;
+    private double scaleStartY;
+    private double scaleStartZ;
 
     private double scaleXValue = 1;
     private double scaleYValue = 1;
@@ -863,6 +866,10 @@ public partial class EditorView : UserControl
                     _ => 1
                 };
 
+                scaleStartX = scaleXValue;
+                scaleStartY = scaleYValue;
+                scaleStartZ = scaleZValue;
+
                 SceneViewport.CaptureMouse();
                 e.Handled = true;
                 return;
@@ -1000,22 +1007,37 @@ public partial class EditorView : UserControl
                 0.05,
                 20.0);
 
-            switch (activeScaleAxis)
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
             {
-                case 'X':
-                    scaleXValue = value;
-                    cubeScaleTransform.ScaleX = value;
-                    break;
+                double factor = value / scaleStartValue;
 
-                case 'Y':
-                    scaleYValue = value;
-                    cubeScaleTransform.ScaleY = value;
-                    break;
+                scaleXValue = Math.Clamp(scaleStartX * factor, 0.05, 20);
+                scaleYValue = Math.Clamp(scaleStartY * factor, 0.05, 20);
+                scaleZValue = Math.Clamp(scaleStartZ * factor, 0.05, 20);
 
-                case 'Z':
-                    scaleZValue = value;
-                    cubeScaleTransform.ScaleZ = value;
-                    break;
+                cubeScaleTransform.ScaleX = scaleXValue;
+                cubeScaleTransform.ScaleY = scaleYValue;
+                cubeScaleTransform.ScaleZ = scaleZValue;
+            }
+            else
+            {
+                switch (activeScaleAxis)
+                {
+                    case 'X':
+                        scaleXValue = value;
+                        cubeScaleTransform.ScaleX = value;
+                        break;
+
+                    case 'Y':
+                        scaleYValue = value;
+                        cubeScaleTransform.ScaleY = value;
+                        break;
+
+                    case 'Z':
+                        scaleZValue = value;
+                        cubeScaleTransform.ScaleZ = value;
+                        break;
+                }
             }
 
             SelectedObjectScale.Text =
@@ -1169,6 +1191,44 @@ public partial class EditorView : UserControl
         cameraDistance = Math.Clamp(cameraDistance, 2, 100);
 
         UpdateCamera();
+    }
+
+    private void ResetTransform_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (selectedObject != "Cube")
+        {
+            ConsoleOutput.Text = "Pilih Cube untuk Reset Transform.";
+            return;
+        }
+
+        cubePosition = new Point3D(0, 1, 0);
+        cubeTranslation.OffsetX = 0;
+        cubeTranslation.OffsetY = 0;
+        cubeTranslation.OffsetZ = 0;
+
+        rotationX = 0;
+        rotationY = 0;
+        rotationZ = 0;
+
+        rotationXTransform.Angle = 0;
+        cubeRotation.Angle = 0;
+        rotationZTransform.Angle = 0;
+
+        scaleXValue = 1;
+        scaleYValue = 1;
+        scaleZValue = 1;
+
+        cubeScaleTransform.ScaleX = 1;
+        cubeScaleTransform.ScaleY = 1;
+        cubeScaleTransform.ScaleZ = 1;
+
+        SelectedObjectPosition.Text = "X: 0.00    Y: 1.00    Z: 0.00";
+        SelectedObjectRotation.Text = "X: 0.0°    Y: 0.0°    Z: 0.0°";
+        SelectedObjectScale.Text = "X: 1.00    Y: 1.00    Z: 1.00";
+
+        ConsoleOutput.Text = "Cube Transform berhasil di-reset.";
     }
 
     private void ResetCamera_Click(
