@@ -198,6 +198,56 @@
                                    Text="X: 1  Y: 1  Z: 1"
                                    Foreground="White"
                                    Margin="0,5,0,12"/>
+
+                        <Border Background="#292E39"
+                                Padding="8"
+                                Margin="0,4,0,8">
+                            <StackPanel>
+                                <TextBlock Text="EDIT TRANSFORM"
+                                           Foreground="White"
+                                           FontWeight="Bold"
+                                           Margin="0,0,0,10"/>
+
+                                <TextBlock Text="Position"
+                                           Foreground="#A5AAB5"/>
+                                <Grid Margin="0,4,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="PositionXInput" Grid.Column="0" Margin="2" Padding="4" Text="0" LostFocus="InspectorTransform_LostFocus" KeyDown="InspectorTransform_KeyDown"/>
+                                    <TextBox x:Name="PositionYInput" Grid.Column="1" Margin="2" Padding="4" Text="1" LostFocus="InspectorTransform_LostFocus" KeyDown="InspectorTransform_KeyDown"/>
+                                    <TextBox x:Name="PositionZInput" Grid.Column="2" Margin="2" Padding="4" Text="0" LostFocus="InspectorTransform_LostFocus" KeyDown="InspectorTransform_KeyDown"/>
+                                </Grid>
+
+                                <TextBlock Text="Rotation"
+                                           Foreground="#A5AAB5"/>
+                                <Grid Margin="0,4,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="RotationXInput" Grid.Column="0" Margin="2" Padding="4" Text="0" LostFocus="InspectorTransform_LostFocus" KeyDown="InspectorTransform_KeyDown"/>
+                                    <TextBox x:Name="RotationYInput" Grid.Column="1" Margin="2" Padding="4" Text="0" LostFocus="InspectorTransform_LostFocus" KeyDown="InspectorTransform_KeyDown"/>
+                                    <TextBox x:Name="RotationZInput" Grid.Column="2" Margin="2" Padding="4" Text="0" LostFocus="InspectorTransform_LostFocus" KeyDown="InspectorTransform_KeyDown"/>
+                                </Grid>
+
+                                <TextBlock Text="Scale"
+                                           Foreground="#A5AAB5"/>
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="ScaleXInput" Grid.Column="0" Margin="2" Padding="4" Text="1" LostFocus="InspectorTransform_LostFocus" KeyDown="InspectorTransform_KeyDown"/>
+                                    <TextBox x:Name="ScaleYInput" Grid.Column="1" Margin="2" Padding="4" Text="1" LostFocus="InspectorTransform_LostFocus" KeyDown="InspectorTransform_KeyDown"/>
+                                    <TextBox x:Name="ScaleZInput" Grid.Column="2" Margin="2" Padding="4" Text="1" LostFocus="InspectorTransform_LostFocus" KeyDown="InspectorTransform_KeyDown"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </Border>

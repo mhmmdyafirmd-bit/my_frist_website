@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -681,6 +682,121 @@ public partial class EditorView : UserControl
         return new DiffuseMaterial(new SolidColorBrush(color));
     }
 
+    private void UpdateInspectorTransformInputs()
+    {
+        bool enabled = selectedObject == "Cube";
+
+        PositionXInput.IsEnabled = enabled;
+        PositionYInput.IsEnabled = enabled;
+        PositionZInput.IsEnabled = enabled;
+
+        RotationXInput.IsEnabled = enabled;
+        RotationYInput.IsEnabled = enabled;
+        RotationZInput.IsEnabled = enabled;
+
+        ScaleXInput.IsEnabled = enabled;
+        ScaleYInput.IsEnabled = enabled;
+        ScaleZInput.IsEnabled = enabled;
+
+        PositionXInput.Text = cubePosition.X.ToString("0.##", CultureInfo.InvariantCulture);
+        PositionYInput.Text = cubePosition.Y.ToString("0.##", CultureInfo.InvariantCulture);
+        PositionZInput.Text = cubePosition.Z.ToString("0.##", CultureInfo.InvariantCulture);
+
+        RotationXInput.Text = rotationX.ToString("0.##", CultureInfo.InvariantCulture);
+        RotationYInput.Text = rotationY.ToString("0.##", CultureInfo.InvariantCulture);
+        RotationZInput.Text = rotationZ.ToString("0.##", CultureInfo.InvariantCulture);
+
+        ScaleXInput.Text = scaleXValue.ToString("0.##", CultureInfo.InvariantCulture);
+        ScaleYInput.Text = scaleYValue.ToString("0.##", CultureInfo.InvariantCulture);
+        ScaleZInput.Text = scaleZValue.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+
+    private void ApplyInspectorTransformInputs()
+    {
+        if (selectedObject != "Cube")
+        {
+            UpdateInspectorTransformInputs();
+            return;
+        }
+
+        double px = 0, py = 0, pz = 0;
+        double rx = 0, ry = 0, rz = 0;
+        double sx = 0, sy = 0, sz = 0;
+
+        bool valid =
+            double.TryParse(PositionXInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out px) &&
+            double.TryParse(PositionYInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out py) &&
+            double.TryParse(PositionZInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out pz) &&
+            double.TryParse(RotationXInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out rx) &&
+            double.TryParse(RotationYInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out ry) &&
+            double.TryParse(RotationZInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out rz) &&
+            double.TryParse(ScaleXInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out sx) &&
+            double.TryParse(ScaleYInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out sy) &&
+            double.TryParse(ScaleZInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out sz);
+
+        if (!valid ||
+            !double.IsFinite(px) || !double.IsFinite(py) || !double.IsFinite(pz) ||
+            !double.IsFinite(rx) || !double.IsFinite(ry) || !double.IsFinite(rz) ||
+            !double.IsFinite(sx) || !double.IsFinite(sy) || !double.IsFinite(sz))
+        {
+            ConsoleOutput.Text = "Nilai transform tidak valid. Periksa kembali angka yang dimasukkan.";
+            UpdateInspectorTransformInputs();
+            return;
+        }
+
+        cubePosition = new Point3D(px, py, pz);
+
+        cubeTranslation.OffsetX = px;
+        cubeTranslation.OffsetY = py - 1;
+        cubeTranslation.OffsetZ = pz;
+
+        rotationX = rx;
+        rotationY = ry;
+        rotationZ = rz;
+
+        rotationXTransform.Angle = rx;
+        cubeRotation.Angle = ry;
+        rotationZTransform.Angle = rz;
+
+        scaleXValue = Math.Clamp(sx, 0.05, 20);
+        scaleYValue = Math.Clamp(sy, 0.05, 20);
+        scaleZValue = Math.Clamp(sz, 0.05, 20);
+
+        cubeScaleTransform.ScaleX = scaleXValue;
+        cubeScaleTransform.ScaleY = scaleYValue;
+        cubeScaleTransform.ScaleZ = scaleZValue;
+
+        SelectedObjectPosition.Text =
+            $"X: {px:F2}    Y: {py:F2}    Z: {pz:F2}";
+
+        SelectedObjectRotation.Text =
+            $"X: {rx:F1}°    Y: {ry:F1}°    Z: {rz:F1}°";
+
+        SelectedObjectScale.Text =
+            $"X: {scaleXValue:F2}    Y: {scaleYValue:F2}    Z: {scaleZValue:F2}";
+
+        UpdateInspectorTransformInputs();
+        ConsoleOutput.Text = "Cube Transform berhasil diperbarui melalui Inspector.";
+    }
+
+    private void InspectorTransform_LostFocus(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ApplyInspectorTransformInputs();
+    }
+
+    private void InspectorTransform_KeyDown(
+        object sender,
+        KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            ApplyInspectorTransformInputs();
+            e.Handled = true;
+        }
+    }
+
     private void SelectObject(string name)
     {
         bool selectionChanged = selectedObject != name;
@@ -719,6 +835,8 @@ public partial class EditorView : UserControl
             $"X: {scaleXValue:F2}    " +
             $"Y: {scaleYValue:F2}    " +
             $"Z: {scaleZValue:F2}";
+
+        UpdateInspectorTransformInputs();
 
         if (selectionChanged)
         {
@@ -1045,6 +1163,7 @@ public partial class EditorView : UserControl
                 $"Y: {scaleYValue:F2}    " +
                 $"Z: {scaleZValue:F2}";
 
+            UpdateInspectorTransformInputs();
             return;
         }
 
@@ -1077,6 +1196,7 @@ public partial class EditorView : UserControl
                 $"Y: {rotationY:F1}°    " +
                 $"Z: {rotationZ:F1}°";
 
+            UpdateInspectorTransformInputs();
             return;
         }
 
@@ -1113,6 +1233,8 @@ public partial class EditorView : UserControl
                     $"X: {cubePosition.X:F2}    " +
                     $"Y: {cubePosition.Y:F2}    " +
                     $"Z: {cubePosition.Z:F2}";
+
+                UpdateInspectorTransformInputs();
             }
 
             return;
@@ -1228,6 +1350,7 @@ public partial class EditorView : UserControl
         SelectedObjectRotation.Text = "X: 0.0°    Y: 0.0°    Z: 0.0°";
         SelectedObjectScale.Text = "X: 1.00    Y: 1.00    Z: 1.00";
 
+        UpdateInspectorTransformInputs();
         ConsoleOutput.Text = "Cube Transform berhasil di-reset.";
     }
 
