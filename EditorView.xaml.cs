@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using ProjectStudio.Engine.Scene;
 
 namespace ProjectStudio;
 
@@ -28,11 +29,16 @@ public partial class EditorView : UserControl
 
     private PerspectiveCamera camera = null!;
 
+    private readonly ProjectStudio.Engine.Scene.Scene engineScene = new();
+    private GameObject? cubeGameObject;
+    private GameObject? cameraGameObject;
+    private GameObject? directionalLightGameObject;
+
     private GeometryModel3D? cubeModel;
     private Material cubeMaterial = null!;
     private Material selectedCubeMaterial = null!;
 
-    private string selectedObject = "";
+    private Guid? selectedGameObjectId;
 
     // Move Gizmo
     private Point3D cubePosition = new Point3D(0, 1, 0);
@@ -129,6 +135,15 @@ public partial class EditorView : UserControl
                 new Vector3D(-1, -2, -1)));
 
         AddGrid(scene);
+
+        cameraGameObject = engineScene.CreateGameObject("Camera");
+        directionalLightGameObject =
+            engineScene.CreateGameObject("Directional Light");
+
+        cubeGameObject = engineScene.CreateGameObject("Cube");
+        cubeGameObject.Transform.Position =
+            new System.Numerics.Vector3(0, 1, 0);
+
         AddCube(scene);
 
         SceneViewport.Children.Add(new ModelVisual3D
@@ -154,33 +169,141 @@ public partial class EditorView : UserControl
 
         var root = new TreeViewItem
         {
-            Header = "Scene",
-            IsExpanded = true,
-            IsSelected = true
+            Header = engineScene.Name,
+            IsExpanded = true
         };
 
-        root.Items.Add(new TreeViewItem
+        foreach (var gameObject in engineScene.RootObjects)
         {
-            Header = "Cube",
-            Tag = "Cube",
-            IsSelected = false
-        });
+            root.Items.Add(CreateHierarchyItem(gameObject));
+        }
 
-        root.Items.Add(new TreeViewItem
-        {
-            Header = "Camera",
-            Tag = "Camera"
-        });
+        root.IsSelected = true;
+        SceneHierarchy.Items.Add(root);
 
-        root.Items.Add(new TreeViewItem
+        SelectObject(cubeGameObject!);
+    }
+
+    private void CreateGameObject_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        int count = engineScene.GetAllGameObjects().Count() + 1;
+
+        var gameObject = engineScene.CreateGameObject(
+            "GameObject " + count);
+
+        selectedGameObjectId = gameObject.Id;
+
+        RefreshSceneHierarchy();
+
+        ConsoleOutput.Text =
+            gameObject.Name + " berhasil dibuat.";
+    }
+
+    private void DeleteGameObject_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var gameObject = GetSelectedGameObject();
+
+        if (gameObject == null)
         {
-            Header = "Directional Light",
-            Tag = "Directional Light"
-        });
+            ConsoleOutput.Text = "Pilih GameObject yang ingin dihapus.";
+            return;
+        }
+
+        if (gameObject.Id == cubeGameObject?.Id ||
+            gameObject.Id == cameraGameObject?.Id ||
+            gameObject.Id == directionalLightGameObject?.Id)
+        {
+            ConsoleOutput.Text =
+                "Objek bawaan Scene tidak dapat dihapus.";
+            return;
+        }
+
+        string deletedName = gameObject.Name;
+
+        if (!engineScene.RemoveGameObject(gameObject))
+        {
+            ConsoleOutput.Text = "Gagal menghapus GameObject.";
+            return;
+        }
+
+        selectedGameObjectId = cubeGameObject?.Id;
+
+        RefreshSceneHierarchy();
+
+        ConsoleOutput.Text =
+            deletedName + " berhasil dihapus.";
+    }
+
+    private void RefreshSceneHierarchy()
+    {
+        SceneHierarchy.Items.Clear();
+
+        var root = new TreeViewItem
+        {
+            Header = engineScene.Name,
+            IsExpanded = true
+        };
+
+        foreach (var gameObject in engineScene.RootObjects)
+        {
+            root.Items.Add(CreateHierarchyItem(gameObject));
+        }
 
         SceneHierarchy.Items.Add(root);
 
-        SelectObject("Cube");
+        var selectedGameObject = GetSelectedGameObject();
+
+        if (selectedGameObject != null)
+        {
+            SelectObject(selectedGameObject);
+
+            foreach (TreeViewItem item in root.Items)
+            {
+                if (SelectHierarchyItem(item, selectedGameObject))
+                    break;
+            }
+        }
+    }
+
+    private bool SelectHierarchyItem(
+        TreeViewItem item,
+        GameObject gameObject)
+    {
+        if (ReferenceEquals(item.Tag, gameObject))
+        {
+            item.IsSelected = true;
+            item.BringIntoView();
+            return true;
+        }
+
+        foreach (TreeViewItem child in item.Items)
+        {
+            if (SelectHierarchyItem(child, gameObject))
+                return true;
+        }
+
+        return false;
+    }
+
+    private TreeViewItem CreateHierarchyItem(GameObject gameObject)
+    {
+        var item = new TreeViewItem
+        {
+            Header = gameObject.Name,
+            Tag = gameObject,
+            IsExpanded = true
+        };
+
+        foreach (var child in gameObject.Children)
+        {
+            item.Items.Add(CreateHierarchyItem(child));
+        }
+
+        return item;
     }
 
     private void AddGrid(Model3DGroup scene)
@@ -682,9 +805,18 @@ public partial class EditorView : UserControl
         return new DiffuseMaterial(new SolidColorBrush(color));
     }
 
+    private GameObject? GetSelectedGameObject()
+    {
+        if (selectedGameObjectId == null)
+            return null;
+
+        return engineScene.FindById(selectedGameObjectId.Value);
+    }
+
     private void UpdateInspectorTransformInputs()
     {
-        bool enabled = selectedObject == "Cube";
+        var gameObject = GetSelectedGameObject();
+        bool enabled = gameObject != null;
 
         PositionXInput.IsEnabled = enabled;
         PositionYInput.IsEnabled = enabled;
@@ -698,22 +830,53 @@ public partial class EditorView : UserControl
         ScaleYInput.IsEnabled = enabled;
         ScaleZInput.IsEnabled = enabled;
 
-        PositionXInput.Text = cubePosition.X.ToString("0.##", CultureInfo.InvariantCulture);
-        PositionYInput.Text = cubePosition.Y.ToString("0.##", CultureInfo.InvariantCulture);
-        PositionZInput.Text = cubePosition.Z.ToString("0.##", CultureInfo.InvariantCulture);
+        if (gameObject == null)
+            return;
 
-        RotationXInput.Text = rotationX.ToString("0.##", CultureInfo.InvariantCulture);
-        RotationYInput.Text = rotationY.ToString("0.##", CultureInfo.InvariantCulture);
-        RotationZInput.Text = rotationZ.ToString("0.##", CultureInfo.InvariantCulture);
+        var position = gameObject.Transform.Position;
+        var rotation = gameObject.Transform.RotationEuler;
+        var scale = gameObject.Transform.Scale;
 
-        ScaleXInput.Text = scaleXValue.ToString("0.##", CultureInfo.InvariantCulture);
-        ScaleYInput.Text = scaleYValue.ToString("0.##", CultureInfo.InvariantCulture);
-        ScaleZInput.Text = scaleZValue.ToString("0.##", CultureInfo.InvariantCulture);
+        PositionXInput.Text = position.X.ToString("0.##", CultureInfo.InvariantCulture);
+        PositionYInput.Text = position.Y.ToString("0.##", CultureInfo.InvariantCulture);
+        PositionZInput.Text = position.Z.ToString("0.##", CultureInfo.InvariantCulture);
+
+        RotationXInput.Text = rotation.X.ToString("0.##", CultureInfo.InvariantCulture);
+        RotationYInput.Text = rotation.Y.ToString("0.##", CultureInfo.InvariantCulture);
+        RotationZInput.Text = rotation.Z.ToString("0.##", CultureInfo.InvariantCulture);
+
+        ScaleXInput.Text = scale.X.ToString("0.##", CultureInfo.InvariantCulture);
+        ScaleYInput.Text = scale.Y.ToString("0.##", CultureInfo.InvariantCulture);
+        ScaleZInput.Text = scale.Z.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+
+    private void SyncCubeGameObjectTransform()
+    {
+        if (cubeGameObject == null)
+            return;
+
+        cubeGameObject.Transform.Position = new System.Numerics.Vector3(
+            (float)cubePosition.X,
+            (float)cubePosition.Y,
+            (float)cubePosition.Z);
+
+        cubeGameObject.Transform.SetRotationEuler(
+            new System.Numerics.Vector3(
+                (float)rotationX,
+                (float)rotationY,
+                (float)rotationZ));
+
+        cubeGameObject.Transform.Scale = new System.Numerics.Vector3(
+            (float)scaleXValue,
+            (float)scaleYValue,
+            (float)scaleZValue);
     }
 
     private void ApplyInspectorTransformInputs()
     {
-        if (selectedObject != "Cube")
+        var selectedGameObject = GetSelectedGameObject();
+
+        if (selectedGameObject == null)
         {
             UpdateInspectorTransformInputs();
             return;
@@ -744,6 +907,36 @@ public partial class EditorView : UserControl
             return;
         }
 
+        selectedGameObject.Transform.Position =
+            new System.Numerics.Vector3((float)px, (float)py, (float)pz);
+
+        selectedGameObject.Transform.SetRotationEuler(
+            new System.Numerics.Vector3((float)rx, (float)ry, (float)rz));
+
+        selectedGameObject.Transform.Scale =
+            new System.Numerics.Vector3(
+                (float)Math.Clamp(sx, 0.05, 20),
+                (float)Math.Clamp(sy, 0.05, 20),
+                (float)Math.Clamp(sz, 0.05, 20));
+
+        if (selectedGameObjectId != cubeGameObject?.Id)
+        {
+            SelectedObjectPosition.Text =
+                $"X: {px:F2}    Y: {py:F2}    Z: {pz:F2}";
+
+            SelectedObjectRotation.Text =
+                $"X: {rx:F1}°    Y: {ry:F1}°    Z: {rz:F1}°";
+
+            SelectedObjectScale.Text =
+                $"X: {Math.Clamp(sx, 0.05, 20):F2}    " +
+                $"Y: {Math.Clamp(sy, 0.05, 20):F2}    " +
+                $"Z: {Math.Clamp(sz, 0.05, 20):F2}";
+
+            UpdateInspectorTransformInputs();
+            ConsoleOutput.Text = selectedGameObject.Name + " Transform berhasil diperbarui.";
+            return;
+        }
+
         cubePosition = new Point3D(px, py, pz);
 
         cubeTranslation.OffsetX = px;
@@ -765,6 +958,8 @@ public partial class EditorView : UserControl
         cubeScaleTransform.ScaleX = scaleXValue;
         cubeScaleTransform.ScaleY = scaleYValue;
         cubeScaleTransform.ScaleZ = scaleZValue;
+
+        SyncCubeGameObjectTransform();
 
         SelectedObjectPosition.Text =
             $"X: {px:F2}    Y: {py:F2}    Z: {pz:F2}";
@@ -797,44 +992,48 @@ public partial class EditorView : UserControl
         }
     }
 
-    private void SelectObject(string name)
+    private void SelectObject(GameObject gameObject)
     {
-        bool selectionChanged = selectedObject != name;
-        selectedObject = name;
+        bool selectionChanged = selectedGameObjectId != gameObject.Id;
+
+        selectedGameObjectId = gameObject.Id;
 
         if (cubeModel != null)
         {
             cubeModel.Material =
-                name == "Cube" ? selectedCubeMaterial : cubeMaterial;
+                gameObject.Id == cubeGameObject?.Id
+                    ? selectedCubeMaterial
+                    : cubeMaterial;
 
             cubeModel.BackMaterial =
-                name == "Cube" ? selectedCubeMaterial : cubeMaterial;
+                gameObject.Id == cubeGameObject?.Id
+                    ? selectedCubeMaterial
+                    : cubeMaterial;
         }
 
-        SelectedObjectName.Text = name;
+        SelectedObjectName.Text = gameObject.Name;
 
-        SelectedObjectType.Text = name switch
+        SelectedObjectType.Text = gameObject.Name switch
         {
             "Cube" => "Mesh / 3D Object",
             "Camera" => "Perspective Camera",
             "Directional Light" => "Light",
-            _ => "Unknown"
+            _ => "GameObject"
         };
 
-        SelectedObjectPosition.Text = name switch
-        {
-            "Cube" => $"X: {cubePosition.X:F2}    Y: {cubePosition.Y:F2}    Z: {cubePosition.Z:F2}",
-            "Camera" => "X: -    Y: -    Z: -",
-            "Directional Light" => "X: -    Y: -    Z: -",
-            _ => "-"
-        };
+        var position = gameObject.Transform.Position;
+        var scale = gameObject.Transform.Scale;
+
+        SelectedObjectPosition.Text =
+            $"X: {position.X:F2}    Y: {position.Y:F2}    Z: {position.Z:F2}";
+
+        SelectedObjectScale.Text =
+            $"X: {scale.X:F2}    Y: {scale.Y:F2}    Z: {scale.Z:F2}";
+
+        var rotation = gameObject.Transform.RotationEuler;
 
         SelectedObjectRotation.Text =
-            $"X: {rotationX:F1}°    Y: {rotationY:F1}°    Z: {rotationZ:F1}°";
-        SelectedObjectScale.Text =
-            $"X: {scaleXValue:F2}    " +
-            $"Y: {scaleYValue:F2}    " +
-            $"Z: {scaleZValue:F2}";
+            $"X: {rotation.X:F1}°    Y: {rotation.Y:F1}°    Z: {rotation.Z:F1}°";
 
         UpdateInspectorTransformInputs();
 
@@ -842,7 +1041,7 @@ public partial class EditorView : UserControl
         {
             ConsoleOutput.Text +=
                 Environment.NewLine +
-                "Selected object: " + name;
+                "Selected object: " + gameObject.Name;
         }
     }
 
@@ -851,9 +1050,9 @@ public partial class EditorView : UserControl
         RoutedPropertyChangedEventArgs<object> e)
     {
         if (e.NewValue is TreeViewItem item &&
-            item.Tag is string name)
+            item.Tag is GameObject gameObject)
         {
-            SelectObject(name);
+            SelectObject(gameObject);
         }
     }
 
@@ -879,7 +1078,7 @@ public partial class EditorView : UserControl
 
         if (hitCube)
         {
-            SelectObject("Cube");
+            SelectObject(cubeGameObject!);
 
             foreach (object item in SceneHierarchy.Items)
             {
@@ -888,7 +1087,7 @@ public partial class EditorView : UserControl
                     foreach (object child in root.Items)
                     {
                         if (child is TreeViewItem node &&
-                            node.Tag?.ToString() == "Cube")
+                            ReferenceEquals(node.Tag, cubeGameObject))
                         {
                             node.IsSelected = true;
                             break;
@@ -928,7 +1127,7 @@ public partial class EditorView : UserControl
         SceneViewport.Focus();
 
         if (e.ChangedButton == MouseButton.Left &&
-            selectedObject == "Cube")
+            selectedGameObjectId == cubeGameObject?.Id)
         {
             Point position = e.GetPosition(SceneViewport);
             char axis = '\0';
@@ -1158,6 +1357,8 @@ public partial class EditorView : UserControl
                 }
             }
 
+            SyncCubeGameObjectTransform();
+
             SelectedObjectScale.Text =
                 $"X: {scaleXValue:F2}    " +
                 $"Y: {scaleYValue:F2}    " +
@@ -1190,6 +1391,8 @@ public partial class EditorView : UserControl
                     rotationZTransform.Angle = angle;
                     break;
             }
+
+            SyncCubeGameObjectTransform();
 
             SelectedObjectRotation.Text =
                 $"X: {rotationX:F1}°    " +
@@ -1228,6 +1431,8 @@ public partial class EditorView : UserControl
                 cubeTranslation.OffsetX = cubePosition.X;
                 cubeTranslation.OffsetY = cubePosition.Y - 1;
                 cubeTranslation.OffsetZ = cubePosition.Z;
+
+                SyncCubeGameObjectTransform();
 
                 SelectedObjectPosition.Text =
                     $"X: {cubePosition.X:F2}    " +
@@ -1319,39 +1524,63 @@ public partial class EditorView : UserControl
         object sender,
         RoutedEventArgs e)
     {
-        if (selectedObject != "Cube")
+        var gameObject = GetSelectedGameObject();
+
+        if (gameObject == null)
         {
-            ConsoleOutput.Text = "Pilih Cube untuk Reset Transform.";
+            ConsoleOutput.Text = "Pilih GameObject terlebih dahulu.";
             return;
         }
 
-        cubePosition = new Point3D(0, 1, 0);
-        cubeTranslation.OffsetX = 0;
-        cubeTranslation.OffsetY = 0;
-        cubeTranslation.OffsetZ = 0;
+        gameObject.Transform.Reset();
 
-        rotationX = 0;
-        rotationY = 0;
-        rotationZ = 0;
+        if (gameObject.Id == cubeGameObject?.Id)
+        {
+            gameObject.Transform.Position =
+                new System.Numerics.Vector3(0, 1, 0);
 
-        rotationXTransform.Angle = 0;
-        cubeRotation.Angle = 0;
-        rotationZTransform.Angle = 0;
+            cubePosition = new Point3D(0, 1, 0);
 
-        scaleXValue = 1;
-        scaleYValue = 1;
-        scaleZValue = 1;
+            cubeTranslation.OffsetX = 0;
+            cubeTranslation.OffsetY = 0;
+            cubeTranslation.OffsetZ = 0;
 
-        cubeScaleTransform.ScaleX = 1;
-        cubeScaleTransform.ScaleY = 1;
-        cubeScaleTransform.ScaleZ = 1;
+            rotationX = 0;
+            rotationY = 0;
+            rotationZ = 0;
 
-        SelectedObjectPosition.Text = "X: 0.00    Y: 1.00    Z: 0.00";
-        SelectedObjectRotation.Text = "X: 0.0°    Y: 0.0°    Z: 0.0°";
-        SelectedObjectScale.Text = "X: 1.00    Y: 1.00    Z: 1.00";
+            rotationXTransform.Angle = 0;
+            cubeRotation.Angle = 0;
+            rotationZTransform.Angle = 0;
+
+            scaleXValue = 1;
+            scaleYValue = 1;
+            scaleZValue = 1;
+
+            cubeScaleTransform.ScaleX = 1;
+            cubeScaleTransform.ScaleY = 1;
+            cubeScaleTransform.ScaleZ = 1;
+
+            SyncCubeGameObjectTransform();
+        }
 
         UpdateInspectorTransformInputs();
-        ConsoleOutput.Text = "Cube Transform berhasil di-reset.";
+
+        var position = gameObject.Transform.Position;
+        var rotation = gameObject.Transform.RotationEuler;
+        var scale = gameObject.Transform.Scale;
+
+        SelectedObjectPosition.Text =
+            $"X: {position.X:F2}    Y: {position.Y:F2}    Z: {position.Z:F2}";
+
+        SelectedObjectRotation.Text =
+            $"X: {rotation.X:F1}°    Y: {rotation.Y:F1}°    Z: {rotation.Z:F1}°";
+
+        SelectedObjectScale.Text =
+            $"X: {scale.X:F2}    Y: {scale.Y:F2}    Z: {scale.Z:F2}";
+
+        ConsoleOutput.Text =
+            gameObject.Name + " Transform berhasil di-reset.";
     }
 
     private void ResetCamera_Click(

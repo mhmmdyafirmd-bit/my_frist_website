@@ -49,6 +49,18 @@
                                    Margin="0,0,0,10"
                                    DockPanel.Dock="Top"/>
 
+                        <StackPanel Orientation="Horizontal"
+                                    DockPanel.Dock="Top"
+                                    Margin="0,0,0,8">
+                            <Button Content="+ Create"
+                                    Padding="10,4"
+                                    Margin="0,0,6,0"
+                                    Click="CreateGameObject_Click"/>
+                            <Button Content="Delete"
+                                    Padding="10,4"
+                                    Click="DeleteGameObject_Click"/>
+                        </StackPanel>
+
                         <TreeView x:Name="SceneHierarchy"
                                   Background="#20232B"
                                   Foreground="White"
