@@ -13,4 +13,10 @@ public sealed class MaterialData
     public float Roughness { get; set; } = 0.5f;
 
     public bool Transparent { get; set; } = false;
+
+    public byte[]? BaseColorTexture { get; set; }
+
+    public string? BaseColorTextureMimeType { get; set; }
+
+    public int TextureCoordinate { get; set; } = 0;
 }

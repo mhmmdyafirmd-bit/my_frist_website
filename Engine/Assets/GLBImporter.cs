@@ -176,6 +176,29 @@ public static class GLBImporter
 
         var baseColor = baseColorChannel?.Color ?? Vector4.One;
 
+        byte[]? textureBytes = null;
+        string? textureMimeType = null;
+        int textureCoordinate = 0;
+
+        if (baseColorChannel.HasValue)
+        {
+            var channel = baseColorChannel.Value;
+            var texture = channel.Texture;
+            var image = texture?.PrimaryImage ?? texture?.FallbackImage;
+
+            if (image != null)
+            {
+                var content = image.Content;
+
+                if (!content.IsEmpty && (content.IsPng || content.IsJpg))
+                {
+                    textureBytes = content.Content.ToArray();
+                    textureMimeType = content.MimeType;
+                    textureCoordinate = channel.TextureCoordinate;
+                }
+            }
+        }
+
         float metallic = metallicChannel.HasValue
             ? metallicChannel.Value.GetFactor("MetallicFactor")
             : 1.0f;
@@ -193,7 +216,10 @@ public static class GLBImporter
             BaseColor = baseColor,
             Metallic = Math.Clamp(metallic, 0f, 1f),
             Roughness = Math.Clamp(roughness, 0f, 1f),
-            Transparent = source.Alpha.ToString() != "OPAQUE"
+            Transparent = source.Alpha.ToString() != "OPAQUE",
+            BaseColorTexture = textureBytes,
+            BaseColorTextureMimeType = textureMimeType,
+            TextureCoordinate = textureCoordinate
         };
     }
 

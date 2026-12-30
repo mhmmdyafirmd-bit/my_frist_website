@@ -1,6 +1,8 @@
 using System;
+using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using System.Windows.Media.Imaging;
 using ProjectStudio.Engine.Scene;
 
 namespace ProjectStudio.Engine.Rendering;
@@ -50,6 +52,16 @@ public sealed class SceneRenderer
             }
         }
 
+        if (meshData.UVs.Length == meshData.Vertices.Length &&
+            meshRenderer.Material.TextureCoordinate == 0)
+        {
+            foreach (var uv in meshData.UVs)
+            {
+                mesh.TextureCoordinates.Add(
+                    new System.Windows.Point(uv.X, uv.Y));
+            }
+        }
+
         var color = meshRenderer.Material.BaseColor;
 
         var diffuseColor = Color.FromScRgb(
@@ -58,8 +70,40 @@ public sealed class SceneRenderer
             Math.Clamp(color.Y, 0f, 1f),
             Math.Clamp(color.Z, 0f, 1f));
 
-        var material = new DiffuseMaterial(
-            new SolidColorBrush(diffuseColor));
+        Brush materialBrush = new SolidColorBrush(diffuseColor);
+
+        var textureBytes = meshRenderer.Material.BaseColorTexture;
+
+        if (textureBytes is { Length: > 0 } &&
+            meshData.UVs.Length == meshData.Vertices.Length &&
+            meshRenderer.Material.TextureCoordinate == 0)
+        {
+            try
+            {
+                using var stream = new MemoryStream(textureBytes);
+
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.StreamSource = stream;
+                bitmap.EndInit();
+                bitmap.Freeze();
+
+                var imageBrush = new ImageBrush(bitmap)
+                {
+                    Stretch = Stretch.Fill
+                };
+
+                imageBrush.Freeze();
+                materialBrush = imageBrush;
+            }
+            catch (Exception)
+            {
+                // Gunakan warna BaseColor jika tekstur gagal dibaca.
+            }
+        }
+
+        var material = new DiffuseMaterial(materialBrush);
 
         var world = GetWorldMatrix(gameObject);
 
