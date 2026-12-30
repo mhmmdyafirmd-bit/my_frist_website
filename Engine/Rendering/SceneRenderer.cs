@@ -62,7 +62,8 @@ public sealed class SceneRenderer
             }
         }
 
-        var color = meshRenderer.Material.BaseColor;
+        var materialData = meshRenderer.Material;
+        var color = materialData.BaseColor;
 
         var diffuseColor = Color.FromScRgb(
             Math.Clamp(color.W, 0f, 1f),
@@ -72,11 +73,11 @@ public sealed class SceneRenderer
 
         Brush materialBrush = new SolidColorBrush(diffuseColor);
 
-        var textureBytes = meshRenderer.Material.BaseColorTexture;
+        var textureBytes = materialData.BaseColorTexture;
 
         if (textureBytes is { Length: > 0 } &&
             meshData.UVs.Length == meshData.Vertices.Length &&
-            meshRenderer.Material.TextureCoordinate == 0)
+            materialData.TextureCoordinate == 0)
         {
             try
             {
@@ -89,7 +90,9 @@ public sealed class SceneRenderer
                 bitmap.EndInit();
                 bitmap.Freeze();
 
-                var imageBrush = new ImageBrush(bitmap)
+                var tintedBitmap = CreateTintedBitmap(bitmap, color);
+
+                var imageBrush = new ImageBrush(tintedBitmap)
                 {
                     Stretch = Stretch.Fill
                 };
@@ -99,11 +102,32 @@ public sealed class SceneRenderer
             }
             catch (Exception)
             {
-                // Gunakan warna BaseColor jika tekstur gagal dibaca.
+                materialBrush = new SolidColorBrush(diffuseColor);
             }
         }
 
-        var material = new DiffuseMaterial(materialBrush);
+        var materialGroup = new MaterialGroup();
+
+        materialGroup.Children.Add(new DiffuseMaterial(materialBrush));
+
+        float metallic = Math.Clamp(materialData.Metallic, 0f, 1f);
+        float roughness = Math.Clamp(materialData.Roughness, 0f, 1f);
+
+        if (metallic > 0.001f)
+        {
+            var specularColor = Color.FromRgb(
+                (byte)(diffuseColor.R * metallic),
+                (byte)(diffuseColor.G * metallic),
+                (byte)(diffuseColor.B * metallic));
+
+            var specularMaterial = new SpecularMaterial(
+                new SolidColorBrush(specularColor),
+                2.0 + (1.0 - roughness) * 126.0);
+
+            materialGroup.Children.Add(specularMaterial);
+        }
+
+        materialGroup.Freeze();
 
         var world = GetWorldMatrix(gameObject);
 
@@ -117,10 +141,54 @@ public sealed class SceneRenderer
         return new GeometryModel3D
         {
             Geometry = mesh,
-            Material = material,
-            BackMaterial = material,
+            Material = materialGroup,
+            BackMaterial = materialGroup,
             Transform = transform
         };
+    }
+
+    private static BitmapSource CreateTintedBitmap(
+        BitmapSource source,
+        System.Numerics.Vector4 tint)
+    {
+        var converted = new FormatConvertedBitmap(
+            source,
+            PixelFormats.Bgra32,
+            null,
+            0);
+
+        int width = converted.PixelWidth;
+        int height = converted.PixelHeight;
+        int stride = width * 4;
+
+        byte[] pixels = new byte[height * stride];
+        converted.CopyPixels(pixels, stride, 0);
+
+        float red = Math.Clamp(tint.X, 0f, 1f);
+        float green = Math.Clamp(tint.Y, 0f, 1f);
+        float blue = Math.Clamp(tint.Z, 0f, 1f);
+        float alpha = Math.Clamp(tint.W, 0f, 1f);
+
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i] = (byte)(pixels[i] * blue);
+            pixels[i + 1] = (byte)(pixels[i + 1] * green);
+            pixels[i + 2] = (byte)(pixels[i + 2] * red);
+            pixels[i + 3] = (byte)(pixels[i + 3] * alpha);
+        }
+
+        var result = BitmapSource.Create(
+            width,
+            height,
+            converted.DpiX,
+            converted.DpiY,
+            PixelFormats.Bgra32,
+            null,
+            pixels,
+            stride);
+
+        result.Freeze();
+        return result;
     }
 
     private static System.Numerics.Matrix4x4 GetWorldMatrix(
