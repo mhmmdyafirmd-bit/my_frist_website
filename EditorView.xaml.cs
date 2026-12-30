@@ -47,6 +47,7 @@ public partial class EditorView : UserControl
     private Guid? selectedGameObjectId;
 
     private bool isUpdatingMaterialInspector;
+    private bool isMaterialInspectorReady;
 
     private readonly System.Collections.Generic.Dictionary<
         Guid,
@@ -121,6 +122,7 @@ public partial class EditorView : UserControl
     public EditorView()
     {
         InitializeComponent();
+        isMaterialInspectorReady = true;
         InitializeViewport();
         InitializeSceneHierarchy();
     }
@@ -1272,7 +1274,13 @@ public partial class EditorView : UserControl
 
     private void MaterialSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (isUpdatingMaterialInspector)
+        if (!isMaterialInspectorReady || isUpdatingMaterialInspector)
+            return;
+
+        if (MaterialMetallicSlider == null ||
+            MaterialRoughnessSlider == null ||
+            MaterialMetallicInput == null ||
+            MaterialRoughnessInput == null)
             return;
 
         if (ReferenceEquals(sender, MaterialMetallicSlider))
