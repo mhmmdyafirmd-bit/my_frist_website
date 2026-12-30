@@ -284,7 +284,23 @@
                                            Foreground="White"
                                            Margin="0,4,0,10"/>
 
-                                <TextBlock Text="Base Color (RGBA 0-1)"
+                                <TextBlock Text="Base Color"
+                                           Foreground="#A5AAB5"/>
+                                <Border x:Name="MaterialColorPreview"
+                                        Height="32"
+                                        Margin="2,5,2,5"
+                                        BorderBrush="#687080"
+                                        BorderThickness="1"
+                                        CornerRadius="3"
+                                        Background="White"/>
+
+                                <Button x:Name="ChooseMaterialColorButton"
+                                        Content="Choose Color..."
+                                        Margin="2,2,2,8"
+                                        Padding="6"
+                                        Click="ChooseMaterialColor_Click"/>
+
+                                <TextBlock Text="Base Color RGBA (0-1)"
                                            Foreground="#A5AAB5"/>
                                 <Grid Margin="0,4,0,10">
                                     <Grid.ColumnDefinitions>
@@ -301,8 +317,13 @@
 
                                 <TextBlock Text="Metallic (0-1)"
                                            Foreground="#A5AAB5"/>
+                                <Slider x:Name="MaterialMetallicSlider"
+                                        Minimum="0" Maximum="1"
+                                        Value="0"
+                                        Margin="2,4,2,0"
+                                        ValueChanged="MaterialSlider_ValueChanged"/>
                                 <TextBox x:Name="MaterialMetallicInput"
-                                         Margin="2,4,2,10"
+                                         Margin="2,2,2,10"
                                          Padding="4"
                                          Text="0"
                                          LostFocus="InspectorMaterial_LostFocus"
@@ -310,8 +331,13 @@
 
                                 <TextBlock Text="Roughness (0-1)"
                                            Foreground="#A5AAB5"/>
+                                <Slider x:Name="MaterialRoughnessSlider"
+                                        Minimum="0" Maximum="1"
+                                        Value="0.5"
+                                        Margin="2,4,2,0"
+                                        ValueChanged="MaterialSlider_ValueChanged"/>
                                 <TextBox x:Name="MaterialRoughnessInput"
-                                         Margin="2,4,2,10"
+                                         Margin="2,2,2,10"
                                          Padding="4"
                                          Text="0.5"
                                          LostFocus="InspectorMaterial_LostFocus"
@@ -323,7 +349,23 @@
                                            Text="No texture"
                                            Foreground="White"
                                            TextWrapping="Wrap"
-                                           Margin="0,4,0,2"/>
+                                           Margin="0,4,0,4"/>
+                                <Border Background="#171A20"
+                                        BorderBrush="#424957"
+                                        BorderThickness="1"
+                                        Padding="4"
+                                        Margin="0,0,0,8">
+                                    <Image x:Name="MaterialTexturePreview"
+                                           Height="120"
+                                           Stretch="Uniform"
+                                           Source="{x:Null}"/>
+                                </Border>
+
+                                <Button x:Name="ResetMaterialButton"
+                                        Content="Reset Material"
+                                        Margin="2,4,2,2"
+                                        Padding="7"
+                                        Click="ResetMaterial_Click"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>

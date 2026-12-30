@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 using Microsoft.Win32;
 using ProjectStudio.Engine.Scene;
@@ -44,6 +45,13 @@ public partial class EditorView : UserControl
     private Material selectedCubeMaterial = null!;
 
     private Guid? selectedGameObjectId;
+
+    private bool isUpdatingMaterialInspector;
+
+    private readonly System.Collections.Generic.Dictionary<
+        Guid,
+        (System.Numerics.Vector4 BaseColor, float Metallic, float Roughness)>
+        originalMaterials = new();
 
     // Move Gizmo
     private Point3D cubePosition = new Point3D(0, 1, 0);
@@ -1079,40 +1087,102 @@ public partial class EditorView : UserControl
 
     private void UpdateMaterialInspector()
     {
-        var gameObject = GetSelectedGameObject();
-        var meshRenderer = gameObject?.GetComponent<MeshRenderer>();
-        var material = meshRenderer?.Material;
+        isUpdatingMaterialInspector = true;
 
-        bool enabled = material != null;
-
-        MaterialRedInput.IsEnabled = enabled;
-        MaterialGreenInput.IsEnabled = enabled;
-        MaterialBlueInput.IsEnabled = enabled;
-        MaterialAlphaInput.IsEnabled = enabled;
-        MaterialMetallicInput.IsEnabled = enabled;
-        MaterialRoughnessInput.IsEnabled = enabled;
-
-        if (material == null)
+        try
         {
-            MaterialNameText.Text = "-";
-            MaterialTextureStatus.Text = "Tidak ada MeshRenderer.";
-            return;
+            var gameObject = GetSelectedGameObject();
+            var meshRenderer = gameObject?.GetComponent<MeshRenderer>();
+            var material = meshRenderer?.Material;
+
+            bool enabled = material != null;
+
+            MaterialRedInput.IsEnabled = enabled;
+            MaterialGreenInput.IsEnabled = enabled;
+            MaterialBlueInput.IsEnabled = enabled;
+            MaterialAlphaInput.IsEnabled = enabled;
+            MaterialMetallicInput.IsEnabled = enabled;
+            MaterialRoughnessInput.IsEnabled = enabled;
+            MaterialMetallicSlider.IsEnabled = enabled;
+            MaterialRoughnessSlider.IsEnabled = enabled;
+            ChooseMaterialColorButton.IsEnabled = enabled;
+            ResetMaterialButton.IsEnabled = enabled;
+
+            if (material == null)
+            {
+                MaterialNameText.Text = "-";
+                MaterialTextureStatus.Text = "Tidak ada MeshRenderer.";
+                MaterialTexturePreview.Source = null;
+                MaterialColorPreview.Background =
+                    new SolidColorBrush(Color.FromRgb(70, 70, 70));
+                return;
+            }
+
+            if (gameObject != null &&
+                !originalMaterials.ContainsKey(gameObject.Id))
+            {
+                originalMaterials[gameObject.Id] =
+                    (material.BaseColor, material.Metallic, material.Roughness);
+            }
+
+            MaterialNameText.Text = material.Name;
+
+            MaterialRedInput.Text = material.BaseColor.X.ToString("0.##", CultureInfo.InvariantCulture);
+            MaterialGreenInput.Text = material.BaseColor.Y.ToString("0.##", CultureInfo.InvariantCulture);
+            MaterialBlueInput.Text = material.BaseColor.Z.ToString("0.##", CultureInfo.InvariantCulture);
+            MaterialAlphaInput.Text = material.BaseColor.W.ToString("0.##", CultureInfo.InvariantCulture);
+
+            MaterialMetallicInput.Text = material.Metallic.ToString("0.##", CultureInfo.InvariantCulture);
+            MaterialRoughnessInput.Text = material.Roughness.ToString("0.##", CultureInfo.InvariantCulture);
+
+            MaterialMetallicSlider.Value = Math.Clamp(material.Metallic, 0f, 1f);
+            MaterialRoughnessSlider.Value = Math.Clamp(material.Roughness, 0f, 1f);
+
+            UpdateMaterialColorPreview(material.BaseColor);
+
+            if (material.BaseColorTexture is { Length: > 0 })
+            {
+                MaterialTextureStatus.Text =
+                    $"Texture tersedia ({material.BaseColorTextureMimeType ?? "unknown"}, {material.BaseColorTexture.Length} bytes)";
+
+                try
+                {
+                    using var stream = new MemoryStream(material.BaseColorTexture);
+                    var bitmap = new BitmapImage();
+                    bitmap.BeginInit();
+                    bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                    bitmap.StreamSource = stream;
+                    bitmap.EndInit();
+                    bitmap.Freeze();
+                    MaterialTexturePreview.Source = bitmap;
+                }
+                catch (Exception)
+                {
+                    MaterialTexturePreview.Source = null;
+                    MaterialTextureStatus.Text += " - Preview gagal dimuat.";
+                }
+            }
+            else
+            {
+                MaterialTextureStatus.Text = "No texture";
+                MaterialTexturePreview.Source = null;
+            }
         }
+        finally
+        {
+            isUpdatingMaterialInspector = false;
+        }
+    }
 
-        MaterialNameText.Text = material.Name;
+    private void UpdateMaterialColorPreview(System.Numerics.Vector4 color)
+    {
+        var previewColor = Color.FromScRgb(
+            Math.Clamp(color.W, 0f, 1f),
+            Math.Clamp(color.X, 0f, 1f),
+            Math.Clamp(color.Y, 0f, 1f),
+            Math.Clamp(color.Z, 0f, 1f));
 
-        MaterialRedInput.Text = material.BaseColor.X.ToString("0.##", CultureInfo.InvariantCulture);
-        MaterialGreenInput.Text = material.BaseColor.Y.ToString("0.##", CultureInfo.InvariantCulture);
-        MaterialBlueInput.Text = material.BaseColor.Z.ToString("0.##", CultureInfo.InvariantCulture);
-        MaterialAlphaInput.Text = material.BaseColor.W.ToString("0.##", CultureInfo.InvariantCulture);
-
-        MaterialMetallicInput.Text = material.Metallic.ToString("0.##", CultureInfo.InvariantCulture);
-        MaterialRoughnessInput.Text = material.Roughness.ToString("0.##", CultureInfo.InvariantCulture);
-
-        MaterialTextureStatus.Text =
-            material.BaseColorTexture is { Length: > 0 }
-                ? $"Texture tersedia ({material.BaseColorTextureMimeType ?? "unknown"}, {material.BaseColorTexture.Length} bytes)"
-                : "No texture";
+        MaterialColorPreview.Background = new SolidColorBrush(previewColor);
     }
 
     private void ApplyInspectorMaterialInputs()
@@ -1166,6 +1236,75 @@ public partial class EditorView : UserControl
         UpdateMaterialInspector();
 
         ConsoleOutput.Text = "Material berhasil diperbarui.";
+    }
+
+    private void ChooseMaterialColor_Click(object sender, RoutedEventArgs e)
+    {
+        var gameObject = GetSelectedGameObject();
+        var material = gameObject?.GetComponent<MeshRenderer>()?.Material;
+
+        if (material == null)
+            return;
+
+        var initialColor = Color.FromScRgb(
+            Math.Clamp(material.BaseColor.W, 0f, 1f),
+            Math.Clamp(material.BaseColor.X, 0f, 1f),
+            Math.Clamp(material.BaseColor.Y, 0f, 1f),
+            Math.Clamp(material.BaseColor.Z, 0f, 1f));
+
+        var dialog = new MaterialColorPickerWindow(initialColor)
+        {
+            Owner = Window.GetWindow(this)
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            var color = dialog.SelectedColor;
+
+            MaterialRedInput.Text = (color.R / 255f).ToString("0.###", CultureInfo.InvariantCulture);
+            MaterialGreenInput.Text = (color.G / 255f).ToString("0.###", CultureInfo.InvariantCulture);
+            MaterialBlueInput.Text = (color.B / 255f).ToString("0.###", CultureInfo.InvariantCulture);
+            MaterialAlphaInput.Text = (color.A / 255f).ToString("0.###", CultureInfo.InvariantCulture);
+
+            ApplyInspectorMaterialInputs();
+        }
+    }
+
+    private void MaterialSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (isUpdatingMaterialInspector)
+            return;
+
+        if (ReferenceEquals(sender, MaterialMetallicSlider))
+            MaterialMetallicInput.Text = MaterialMetallicSlider.Value.ToString("0.##", CultureInfo.InvariantCulture);
+        else if (ReferenceEquals(sender, MaterialRoughnessSlider))
+            MaterialRoughnessInput.Text = MaterialRoughnessSlider.Value.ToString("0.##", CultureInfo.InvariantCulture);
+
+        ApplyInspectorMaterialInputs();
+    }
+
+    private void ResetMaterial_Click(object sender, RoutedEventArgs e)
+    {
+        var gameObject = GetSelectedGameObject();
+        var meshRenderer = gameObject?.GetComponent<MeshRenderer>();
+
+        if (gameObject == null || meshRenderer == null)
+            return;
+
+        if (!originalMaterials.TryGetValue(gameObject.Id, out var original))
+        {
+            ConsoleOutput.Text = "Data material awal tidak ditemukan.";
+            return;
+        }
+
+        meshRenderer.Material.BaseColor = original.BaseColor;
+        meshRenderer.Material.Metallic = original.Metallic;
+        meshRenderer.Material.Roughness = original.Roughness;
+
+        RefreshRenderedObjects();
+        UpdateMaterialInspector();
+
+        ConsoleOutput.Text = "Material dikembalikan ke nilai awal.";
     }
 
     private void InspectorMaterial_LostFocus(
