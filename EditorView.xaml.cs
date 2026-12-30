@@ -6,7 +6,10 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using Microsoft.Win32;
 using ProjectStudio.Engine.Scene;
+using ProjectStudio.Engine.Assets;
+using ProjectStudio.Engine.Rendering;
 
 namespace ProjectStudio;
 
@@ -30,6 +33,8 @@ public partial class EditorView : UserControl
     private PerspectiveCamera camera = null!;
 
     private readonly ProjectStudio.Engine.Scene.Scene engineScene = new();
+    private readonly SceneRenderer sceneRenderer = new();
+    private readonly System.Collections.Generic.Dictionary<Guid, GeometryModel3D> renderedModels = new();
     private GameObject? cubeGameObject;
     private GameObject? cameraGameObject;
     private GameObject? directionalLightGameObject;
@@ -163,6 +168,28 @@ public partial class EditorView : UserControl
             "Object selection ready.";
     }
 
+    private void RefreshRenderedObjects()
+    {
+        if (editorScene == null)
+            return;
+
+        foreach (var model in renderedModels.Values)
+            editorScene.Children.Remove(model);
+
+        renderedModels.Clear();
+
+        foreach (var gameObject in engineScene.GetAllGameObjects())
+        {
+            var model = sceneRenderer.CreateModel(gameObject);
+
+            if (model == null)
+                continue;
+
+            editorScene.Children.Add(model);
+            renderedModels[gameObject.Id] = model;
+        }
+    }
+
     private void InitializeSceneHierarchy()
     {
         SceneHierarchy.Items.Clear();
@@ -184,6 +211,53 @@ public partial class EditorView : UserControl
         SelectObject(cubeGameObject!);
     }
 
+    private void ImportGLB_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Import Blender GLB Model",
+            Filter = "GLB Model (*.glb)|*.glb",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true)
+            return;
+
+        try
+        {
+            var importedRoot = GLBImporter.Import(
+                dialog.FileName,
+                engineScene);
+
+            selectedGameObjectId = importedRoot.Id;
+
+            RefreshRenderedObjects();
+            RefreshSceneHierarchy();
+
+            ConsoleOutput.Text =
+                "GLB berhasil diimpor: " + dialog.FileName +
+                Environment.NewLine +
+                "Root: " + importedRoot.Name;
+        }
+        catch (Exception ex)
+        {
+            ConsoleOutput.Text =
+                "Gagal mengimpor GLB:" +
+                Environment.NewLine +
+                ex.Message;
+
+            MessageBox.Show(
+                Window.GetWindow(this),
+                ex.Message,
+                "Import GLB Gagal",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+    }
+
     private void CreateGameObject_Click(
         object sender,
         RoutedEventArgs e)
@@ -193,8 +267,17 @@ public partial class EditorView : UserControl
         var gameObject = engineScene.CreateGameObject(
             "GameObject " + count);
 
+        gameObject.Transform.Position =
+            new System.Numerics.Vector3(count * 2, 1, 0);
+
+        gameObject.AddComponent<MeshFilter>().Mesh =
+            PrimitiveMesh.CreateCube();
+
+        gameObject.AddComponent<MeshRenderer>();
+
         selectedGameObjectId = gameObject.Id;
 
+        RefreshRenderedObjects();
         RefreshSceneHierarchy();
 
         ConsoleOutput.Text =
@@ -229,6 +312,8 @@ public partial class EditorView : UserControl
             ConsoleOutput.Text = "Gagal menghapus GameObject.";
             return;
         }
+
+        RefreshRenderedObjects();
 
         selectedGameObjectId = cubeGameObject?.Id;
 

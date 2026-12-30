@@ -1,0 +1,96 @@
+using System;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
+using ProjectStudio.Engine.Scene;
+
+namespace ProjectStudio.Engine.Rendering;
+
+public sealed class SceneRenderer
+{
+    public GeometryModel3D? CreateModel(GameObject gameObject)
+    {
+        ArgumentNullException.ThrowIfNull(gameObject);
+
+        var meshFilter = gameObject.GetComponent<MeshFilter>();
+        var meshRenderer = gameObject.GetComponent<MeshRenderer>();
+
+        if (meshFilter?.Mesh == null ||
+            meshRenderer == null ||
+            !meshRenderer.Visible ||
+            !meshRenderer.Enabled ||
+            !gameObject.Active)
+        {
+            return null;
+        }
+
+        var meshData = meshFilter.Mesh;
+
+        if (!meshData.IsValid)
+            return null;
+
+        var mesh = new MeshGeometry3D();
+
+        foreach (var vertex in meshData.Vertices)
+        {
+            mesh.Positions.Add(
+                new Point3D(vertex.X, vertex.Y, vertex.Z));
+        }
+
+        foreach (var index in meshData.Triangles)
+        {
+            mesh.TriangleIndices.Add(index);
+        }
+
+        if (meshData.Normals.Length == meshData.Vertices.Length)
+        {
+            foreach (var normal in meshData.Normals)
+            {
+                mesh.Normals.Add(
+                    new Vector3D(normal.X, normal.Y, normal.Z));
+            }
+        }
+
+        var color = meshRenderer.Material.BaseColor;
+
+        var diffuseColor = Color.FromScRgb(
+            Math.Clamp(color.W, 0f, 1f),
+            Math.Clamp(color.X, 0f, 1f),
+            Math.Clamp(color.Y, 0f, 1f),
+            Math.Clamp(color.Z, 0f, 1f));
+
+        var material = new DiffuseMaterial(
+            new SolidColorBrush(diffuseColor));
+
+        var world = GetWorldMatrix(gameObject);
+
+        var transform = new MatrixTransform3D(
+            new Matrix3D(
+                world.M11, world.M12, world.M13, world.M14,
+                world.M21, world.M22, world.M23, world.M24,
+                world.M31, world.M32, world.M33, world.M34,
+                world.M41, world.M42, world.M43, world.M44));
+
+        return new GeometryModel3D
+        {
+            Geometry = mesh,
+            Material = material,
+            BackMaterial = material,
+            Transform = transform
+        };
+    }
+
+    private static System.Numerics.Matrix4x4 GetWorldMatrix(
+        GameObject gameObject)
+    {
+        var world = gameObject.Transform.LocalMatrix;
+
+        for (var parent = gameObject.Parent;
+             parent != null;
+             parent = parent.Parent)
+        {
+            world *= parent.Transform.LocalMatrix;
+        }
+
+        return world;
+    }
+}

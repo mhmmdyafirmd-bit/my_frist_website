@@ -74,11 +74,18 @@
                         BorderBrush="#343944"
                         BorderThickness="0,1,0,0">
                     <DockPanel>
-                        <TextBlock Text="FILE EXPLORER"
+                        <TextBlock Text="ASSET BROWSER"
                                    Foreground="#A5AAB5"
                                    FontWeight="Bold"
                                    Margin="0,0,0,10"
                                    DockPanel.Dock="Top"/>
+
+                        <Button Content="+ Import GLB"
+                                Padding="8,5"
+                                Margin="0,0,0,8"
+                                HorizontalAlignment="Stretch"
+                                DockPanel.Dock="Top"
+                                Click="ImportGLB_Click"/>
 
                         <TreeView x:Name="ProjectFiles"
                                   Background="#20232B"
