@@ -1077,6 +1077,115 @@ public partial class EditorView : UserControl
         }
     }
 
+    private void UpdateMaterialInspector()
+    {
+        var gameObject = GetSelectedGameObject();
+        var meshRenderer = gameObject?.GetComponent<MeshRenderer>();
+        var material = meshRenderer?.Material;
+
+        bool enabled = material != null;
+
+        MaterialRedInput.IsEnabled = enabled;
+        MaterialGreenInput.IsEnabled = enabled;
+        MaterialBlueInput.IsEnabled = enabled;
+        MaterialAlphaInput.IsEnabled = enabled;
+        MaterialMetallicInput.IsEnabled = enabled;
+        MaterialRoughnessInput.IsEnabled = enabled;
+
+        if (material == null)
+        {
+            MaterialNameText.Text = "-";
+            MaterialTextureStatus.Text = "Tidak ada MeshRenderer.";
+            return;
+        }
+
+        MaterialNameText.Text = material.Name;
+
+        MaterialRedInput.Text = material.BaseColor.X.ToString("0.##", CultureInfo.InvariantCulture);
+        MaterialGreenInput.Text = material.BaseColor.Y.ToString("0.##", CultureInfo.InvariantCulture);
+        MaterialBlueInput.Text = material.BaseColor.Z.ToString("0.##", CultureInfo.InvariantCulture);
+        MaterialAlphaInput.Text = material.BaseColor.W.ToString("0.##", CultureInfo.InvariantCulture);
+
+        MaterialMetallicInput.Text = material.Metallic.ToString("0.##", CultureInfo.InvariantCulture);
+        MaterialRoughnessInput.Text = material.Roughness.ToString("0.##", CultureInfo.InvariantCulture);
+
+        MaterialTextureStatus.Text =
+            material.BaseColorTexture is { Length: > 0 }
+                ? $"Texture tersedia ({material.BaseColorTextureMimeType ?? "unknown"}, {material.BaseColorTexture.Length} bytes)"
+                : "No texture";
+    }
+
+    private void ApplyInspectorMaterialInputs()
+    {
+        var gameObject = GetSelectedGameObject();
+        var meshRenderer = gameObject?.GetComponent<MeshRenderer>();
+
+        if (meshRenderer == null)
+        {
+            UpdateMaterialInspector();
+            return;
+        }
+
+        float red = 1f;
+        float green = 1f;
+        float blue = 1f;
+        float alpha = 1f;
+        float metallic = 0f;
+        float roughness = 0.5f;
+
+        bool valid =
+            float.TryParse(MaterialRedInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out red) &&
+            float.TryParse(MaterialGreenInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out green) &&
+            float.TryParse(MaterialBlueInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out blue) &&
+            float.TryParse(MaterialAlphaInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out alpha) &&
+            float.TryParse(MaterialMetallicInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out metallic) &&
+            float.TryParse(MaterialRoughnessInput.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out roughness);
+
+        if (!valid ||
+            !float.IsFinite(red) || !float.IsFinite(green) ||
+            !float.IsFinite(blue) || !float.IsFinite(alpha) ||
+            !float.IsFinite(metallic) || !float.IsFinite(roughness))
+        {
+            ConsoleOutput.Text = "Nilai material tidak valid.";
+            UpdateMaterialInspector();
+            return;
+        }
+
+        var material = meshRenderer.Material;
+
+        material.BaseColor = new System.Numerics.Vector4(
+            Math.Clamp(red, 0f, 1f),
+            Math.Clamp(green, 0f, 1f),
+            Math.Clamp(blue, 0f, 1f),
+            Math.Clamp(alpha, 0f, 1f));
+
+        material.Metallic = Math.Clamp(metallic, 0f, 1f);
+        material.Roughness = Math.Clamp(roughness, 0f, 1f);
+
+        RefreshRenderedObjects();
+        UpdateMaterialInspector();
+
+        ConsoleOutput.Text = "Material berhasil diperbarui.";
+    }
+
+    private void InspectorMaterial_LostFocus(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ApplyInspectorMaterialInputs();
+    }
+
+    private void InspectorMaterial_KeyDown(
+        object sender,
+        KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            ApplyInspectorMaterialInputs();
+            e.Handled = true;
+        }
+    }
+
     private void SelectObject(GameObject gameObject)
     {
         bool selectionChanged = selectedGameObjectId != gameObject.Id;
@@ -1121,6 +1230,7 @@ public partial class EditorView : UserControl
             $"X: {rotation.X:F1}°    Y: {rotation.Y:F1}°    Z: {rotation.Z:F1}°";
 
         UpdateInspectorTransformInputs();
+        UpdateMaterialInspector();
 
         if (selectionChanged)
         {

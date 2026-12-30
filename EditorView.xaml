@@ -267,6 +267,65 @@
                                 </Grid>
                             </StackPanel>
                         </Border>
+
+                        <Border Background="#292E39"
+                                Padding="8"
+                                Margin="0,4,0,8">
+                            <StackPanel>
+                                <TextBlock Text="MATERIAL"
+                                           Foreground="White"
+                                           FontWeight="Bold"
+                                           Margin="0,0,0,10"/>
+
+                                <TextBlock Text="Material Name"
+                                           Foreground="#A5AAB5"/>
+                                <TextBlock x:Name="MaterialNameText"
+                                           Text="-"
+                                           Foreground="White"
+                                           Margin="0,4,0,10"/>
+
+                                <TextBlock Text="Base Color (RGBA 0-1)"
+                                           Foreground="#A5AAB5"/>
+                                <Grid Margin="0,4,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="MaterialRedInput" Grid.Column="0" Margin="2" Padding="4" Text="1" LostFocus="InspectorMaterial_LostFocus" KeyDown="InspectorMaterial_KeyDown"/>
+                                    <TextBox x:Name="MaterialGreenInput" Grid.Column="1" Margin="2" Padding="4" Text="1" LostFocus="InspectorMaterial_LostFocus" KeyDown="InspectorMaterial_KeyDown"/>
+                                    <TextBox x:Name="MaterialBlueInput" Grid.Column="2" Margin="2" Padding="4" Text="1" LostFocus="InspectorMaterial_LostFocus" KeyDown="InspectorMaterial_KeyDown"/>
+                                    <TextBox x:Name="MaterialAlphaInput" Grid.Column="3" Margin="2" Padding="4" Text="1" LostFocus="InspectorMaterial_LostFocus" KeyDown="InspectorMaterial_KeyDown"/>
+                                </Grid>
+
+                                <TextBlock Text="Metallic (0-1)"
+                                           Foreground="#A5AAB5"/>
+                                <TextBox x:Name="MaterialMetallicInput"
+                                         Margin="2,4,2,10"
+                                         Padding="4"
+                                         Text="0"
+                                         LostFocus="InspectorMaterial_LostFocus"
+                                         KeyDown="InspectorMaterial_KeyDown"/>
+
+                                <TextBlock Text="Roughness (0-1)"
+                                           Foreground="#A5AAB5"/>
+                                <TextBox x:Name="MaterialRoughnessInput"
+                                         Margin="2,4,2,10"
+                                         Padding="4"
+                                         Text="0.5"
+                                         LostFocus="InspectorMaterial_LostFocus"
+                                         KeyDown="InspectorMaterial_KeyDown"/>
+
+                                <TextBlock Text="Base Color Texture"
+                                           Foreground="#A5AAB5"/>
+                                <TextBlock x:Name="MaterialTextureStatus"
+                                           Text="No texture"
+                                           Foreground="White"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,2"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </Border>
