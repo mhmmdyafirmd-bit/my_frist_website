@@ -2,17 +2,17 @@
              PreviewKeyDown="EditorView_PreviewKeyDown" x:Class="ProjectStudio.EditorView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Background="#17191F">
+             Background="#10151F">
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="42"/>
+            <RowDefinition Height="50"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="190"/>
+            <RowDefinition Height="165"/>
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="#20232B">
-            <DockPanel Margin="12,0">
+        <Border Grid.Row="0" Background="#171F2C">
+            <DockPanel Margin="16,0">
                 <TextBlock x:Name="ProjectTitle"
                            Text="Project Studio 3D"
                            Foreground="White"
@@ -29,13 +29,13 @@
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="230"/>
+                <ColumnDefinition Width="250"/>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="260"/>
+                <ColumnDefinition Width="310"/>
             </Grid.ColumnDefinitions>
 
             <!-- SCENE HIERARCHY AND FILE EXPLORER -->
-            <Grid Grid.Column="0" Background="#20232B">
+            <Grid Grid.Column="0" Background="#171F2C">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="*"/>
@@ -43,8 +43,8 @@
 
                 <Border Grid.Row="0" Padding="10">
                     <DockPanel>
-                        <TextBlock Text="SCENE HIERARCHY"
-                                   Foreground="#A5AAB5"
+                        <TextBlock Text="SCENE  /  HIERARCHY"
+                                   Foreground="#AAB8CB"
                                    FontWeight="Bold"
                                    Margin="0,0,0,10"
                                    DockPanel.Dock="Top"/>
@@ -62,7 +62,7 @@
                         </StackPanel>
 
                         <TreeView x:Name="SceneHierarchy"
-                                  Background="#20232B"
+                                  Background="#171F2C"
                                   Foreground="White"
                                   BorderThickness="0"
                                   SelectedItemChanged="SceneHierarchy_SelectedItemChanged"/>
@@ -71,11 +71,11 @@
 
                 <Border Grid.Row="1"
                         Padding="10"
-                        BorderBrush="#343944"
+                        BorderBrush="#2B3A50"
                         BorderThickness="0,1,0,0">
                     <DockPanel>
-                        <TextBlock Text="ASSET BROWSER"
-                                   Foreground="#A5AAB5"
+                        <TextBlock Text="PROJECT  /  ASSETS"
+                                   Foreground="#AAB8CB"
                                    FontWeight="Bold"
                                    Margin="0,0,0,10"
                                    DockPanel.Dock="Top"/>
@@ -88,7 +88,7 @@
                                 Click="ImportGLB_Click"/>
 
                         <TreeView x:Name="ProjectFiles"
-                                  Background="#20232B"
+                                  Background="#171F2C"
                                   Foreground="White"
                                   BorderThickness="0"/>
                     </DockPanel>
@@ -97,7 +97,7 @@
 
             <!-- 3D VIEWPORT -->
             <Border Grid.Column="1"
-                    Background="#17191F"
+                    Background="#10151F"
                     ClipToBounds="True">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -105,9 +105,9 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <Border Grid.Row="0" Background="#252A35">
+                    <Border Grid.Row="0" Background="#202B3B">
                         <DockPanel Margin="10,0">
-                            <TextBlock Text="3D VIEWPORT"
+                            <TextBlock Text="SCENE VIEW"
                                        Foreground="White"
                                        FontWeight="Bold"
                                        VerticalAlignment="Center"/>
@@ -118,7 +118,7 @@
                                     Margin="3"
                                     Click="ResetTransform_Click"/>
 
-                            <Button Content="Reset Camera"
+                            <Button Content="Frame All"
                                     DockPanel.Dock="Right"
                                     Padding="10,2"
                                     Margin="3"
@@ -157,17 +157,17 @@
 
             <!-- INSPECTOR -->
             <Border Grid.Column="2"
-                    Background="#20232B"
+                    Background="#171F2C"
                     Padding="12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <TextBlock Text="INSPECTOR"
-                                   Foreground="#A5AAB5"
+                                   Foreground="#AAB8CB"
                                    FontWeight="Bold"
                                    Margin="0,0,0,15"/>
 
-                        <TextBlock Text="Selected Object"
-                                   Foreground="#A5AAB5"
+                        <TextBlock Text="OBJECT"
+                                   Foreground="#AAB8CB"
                                    FontSize="11"/>
 
                         <TextBlock x:Name="SelectedObjectName"
@@ -178,7 +178,7 @@
                                    Margin="0,5,0,12"/>
 
                         <TextBlock Text="Object Type"
-                                   Foreground="#A5AAB5"
+                                   Foreground="#AAB8CB"
                                    FontSize="11"/>
 
                         <TextBlock x:Name="SelectedObjectType"
@@ -186,7 +186,7 @@
                                    Foreground="White"
                                    Margin="0,5,0,15"/>
 
-                        <Border Background="#292E39"
+                        <Border Background="#243144"
                                 Padding="8"
                                 Margin="0,0,0,8">
                             <TextBlock Text="TRANSFORM"
@@ -195,7 +195,7 @@
                         </Border>
 
                         <TextBlock Text="Position"
-                                   Foreground="#A5AAB5"/>
+                                   Foreground="#AAB8CB"/>
 
                         <TextBlock x:Name="SelectedObjectPosition"
                                    Text="X: 0  Y: 0  Z: 0"
@@ -203,7 +203,7 @@
                                    Margin="0,5,0,12"/>
 
                         <TextBlock Text="Rotation"
-                                   Foreground="#A5AAB5"/>
+                                   Foreground="#AAB8CB"/>
 
                         <TextBlock x:Name="SelectedObjectRotation"
                                    Text="X: 0  Y: 0  Z: 0"
@@ -211,24 +211,24 @@
                                    Margin="0,5,0,12"/>
 
                         <TextBlock Text="Scale"
-                                   Foreground="#A5AAB5"/>
+                                   Foreground="#AAB8CB"/>
 
                         <TextBlock x:Name="SelectedObjectScale"
                                    Text="X: 1  Y: 1  Z: 1"
                                    Foreground="White"
                                    Margin="0,5,0,12"/>
 
-                        <Border Background="#292E39"
+                        <Border Background="#243144"
                                 Padding="8"
                                 Margin="0,4,0,8">
                             <StackPanel>
-                                <TextBlock Text="EDIT TRANSFORM"
+                                <TextBlock Text="TRANSFORM  /  EDIT"
                                            Foreground="White"
                                            FontWeight="Bold"
                                            Margin="0,0,0,10"/>
 
                                 <TextBlock Text="Position"
-                                           Foreground="#A5AAB5"/>
+                                           Foreground="#AAB8CB"/>
                                 <Grid Margin="0,4,0,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition/>
@@ -241,7 +241,7 @@
                                 </Grid>
 
                                 <TextBlock Text="Rotation"
-                                           Foreground="#A5AAB5"/>
+                                           Foreground="#AAB8CB"/>
                                 <Grid Margin="0,4,0,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition/>
@@ -254,7 +254,7 @@
                                 </Grid>
 
                                 <TextBlock Text="Scale"
-                                           Foreground="#A5AAB5"/>
+                                           Foreground="#AAB8CB"/>
                                 <Grid Margin="0,4,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition/>
@@ -268,40 +268,40 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Background="#292E39"
+                        <Border Background="#243144"
                                 Padding="8"
                                 Margin="0,4,0,8">
                             <StackPanel>
-                                <TextBlock Text="MATERIAL"
+                                <TextBlock Text="MATERIAL  /  SURFACE"
                                            Foreground="White"
                                            FontWeight="Bold"
                                            Margin="0,0,0,10"/>
 
                                 <TextBlock Text="Material Name"
-                                           Foreground="#A5AAB5"/>
+                                           Foreground="#AAB8CB"/>
                                 <TextBlock x:Name="MaterialNameText"
                                            Text="-"
                                            Foreground="White"
                                            Margin="0,4,0,10"/>
 
                                 <TextBlock Text="Base Color"
-                                           Foreground="#A5AAB5"/>
+                                           Foreground="#AAB8CB"/>
                                 <Border x:Name="MaterialColorPreview"
                                         Height="32"
                                         Margin="2,5,2,5"
-                                        BorderBrush="#687080"
+                                        BorderBrush="#526783"
                                         BorderThickness="1"
                                         CornerRadius="3"
                                         Background="White"/>
 
                                 <Button x:Name="ChooseMaterialColorButton"
-                                        Content="Choose Color..."
+                                        Content="Choose Base Color..."
                                         Margin="2,2,2,8"
                                         Padding="6"
                                         Click="ChooseMaterialColor_Click"/>
 
                                 <TextBlock Text="Base Color RGBA (0-1)"
-                                           Foreground="#A5AAB5"/>
+                                           Foreground="#AAB8CB"/>
                                 <Grid Margin="0,4,0,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition/>
@@ -316,7 +316,7 @@
                                 </Grid>
 
                                 <TextBlock Text="Metallic (0-1)"
-                                           Foreground="#A5AAB5"/>
+                                           Foreground="#AAB8CB"/>
                                 <Slider x:Name="MaterialMetallicSlider"
                                         Minimum="0" Maximum="1"
                                         Value="0"
@@ -330,7 +330,7 @@
                                          KeyDown="InspectorMaterial_KeyDown"/>
 
                                 <TextBlock Text="Roughness (0-1)"
-                                           Foreground="#A5AAB5"/>
+                                           Foreground="#AAB8CB"/>
                                 <Slider x:Name="MaterialRoughnessSlider"
                                         Minimum="0" Maximum="1"
                                         Value="0.5"
@@ -344,14 +344,14 @@
                                          KeyDown="InspectorMaterial_KeyDown"/>
 
                                 <TextBlock Text="Base Color Texture"
-                                           Foreground="#A5AAB5"/>
+                                           Foreground="#AAB8CB"/>
                                 <TextBlock x:Name="MaterialTextureStatus"
                                            Text="No texture"
                                            Foreground="White"
                                            TextWrapping="Wrap"
                                            Margin="0,4,0,4"/>
                                 <Border Background="#171A20"
-                                        BorderBrush="#424957"
+                                        BorderBrush="#35465D"
                                         BorderThickness="1"
                                         Padding="4"
                                         Margin="0,0,0,8">
@@ -362,7 +362,7 @@
                                 </Border>
 
                                 <Button x:Name="ResetMaterialButton"
-                                        Content="Reset Material"
+                                        Content="Reset to Default"
                                         Margin="2,4,2,2"
                                         Padding="7"
                                         Click="ResetMaterial_Click"/>
@@ -375,18 +375,18 @@
 
         <!-- CONSOLE -->
         <Border Grid.Row="2"
-                Background="#20232B"
+                Background="#171F2C"
                 Padding="12">
             <DockPanel>
-                <TextBlock Text="OUTPUT / CONSOLE"
-                           Foreground="#A5AAB5"
+                <TextBlock Text="CONSOLE  /  OUTPUT"
+                           Foreground="#AAB8CB"
                            FontWeight="Bold"
                            DockPanel.Dock="Top"
                            Margin="0,0,0,10"/>
 
                 <TextBox x:Name="ConsoleOutput"
-                         Background="#17191F"
-                         Foreground="#B9C5D8"
+                         Background="#10151F"
+                         Foreground="#C8D6E9"
                          BorderThickness="0"
                          IsReadOnly="True"
                          AcceptsReturn="True"

@@ -4,22 +4,22 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:ProjectStudio"
         Title="Project Studio"
-        Height="750"
-        Width="1200"
-        MinHeight="600"
-        MinWidth="950"
+        Height="850"
+        Width="1400"
+        MinHeight="680"
+        MinWidth="1050"
         WindowStartupLocation="CenterScreen"
-        Background="#17191F">
+        Background="#10151F">
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="230"/>
+            <ColumnDefinition Width="250"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
         <!-- SIDEBAR -->
-        <Border x:Name="MainSidebar" Grid.Column="0" Background="#20232B">
-            <StackPanel Margin="20">
+        <Border x:Name="MainSidebar" Grid.Column="0" Background="#171F2C">
+            <StackPanel Margin="22">
 
                 <TextBlock Text="PROJECT STUDIO"
                            Foreground="White"
@@ -28,57 +28,57 @@
                            Margin="0,15,0,35"/>
 
                 <TextBlock Text="MENU UTAMA"
-                           Foreground="#858B99"
+                           Foreground="#8292A9"
                            FontSize="11"
                            Margin="0,0,0,12"/>
 
                 <Button Content="Beranda"
-                        Height="42"
+                        Height="44"
                         HorizontalContentAlignment="Left"
                         Padding="12,0"
-                        Background="#343945"
+                        Background="#2B3A50"
                         Foreground="White"
                         BorderThickness="0"
                         Click="HomeButton_Click"
                         Margin="0,0,0,8"/>
 
                 <Button Content="Proyek Baru"
-                        Height="42"
+                        Height="44"
                         HorizontalContentAlignment="Left"
                         Padding="12,0"
-                        Background="#20232B"
+                        Background="#171F2C"
                         Foreground="White"
                         BorderThickness="0"
                         Click="NewProjectButton_Click"
                         Margin="0,0,0,8"/>
 
                 <Button Content="Buka Proyek"
-                        Height="42"
+                        Height="44"
                         HorizontalContentAlignment="Left"
                         Padding="12,0"
-                        Background="#20232B"
+                        Background="#171F2C"
                         Foreground="White"
                         BorderThickness="0"
                         Click="OpenProjectButton_Click"
                         Margin="0,0,0,8"/>
 
                 <Button Content="Semua Proyek"
-                        Height="42"
+                        Height="44"
                         HorizontalContentAlignment="Left"
                         Padding="12,0"
-                        Background="#20232B"
+                        Background="#171F2C"
                         Foreground="White"
                         BorderThickness="0"
                         Click="AllProjectsButton_Click"
                         Margin="0,0,0,8"/>
 
                 <TextBlock Text="PENGATURAN"
-                           Foreground="#858B99"
+                           Foreground="#8292A9"
                            FontSize="11"
                            Margin="0,30,0,12"/>
 
                 <TextBlock Text="Project Studio"
-                           Foreground="#858B99"
+                           Foreground="#8292A9"
                            FontSize="12"
                            Margin="0,10,0,0"/>
 
@@ -89,27 +89,27 @@
         <ScrollViewer x:Name="MainContentScroll" Grid.Column="1"
                       VerticalScrollBarVisibility="Auto">
 
-            <Grid Margin="35">
+            <Grid Margin="42">
 
                 <!-- BERANDA -->
                 <StackPanel x:Name="DashboardPanel">
 
                     <TextBlock Text="Selamat Datang di Project Studio"
                                Foreground="White"
-                               FontSize="27"
+                               FontSize="30"
                                FontWeight="Bold"
                                Margin="0,10,0,8"/>
 
                     <TextBlock Text="Kelola dan buka proyek Anda dari satu tempat."
-                               Foreground="#A5AAB5"
+                               Foreground="#AAB8CB"
                                FontSize="14"
                                Margin="0,0,0,30"/>
 
                     <UniformGrid Columns="2" Margin="0,0,0,35">
 
-                        <Border Background="#252A35"
-                                CornerRadius="10"
-                                Padding="22"
+                        <Border Background="#202B3B"
+                                CornerRadius="12"
+                                Padding="26"
                                 Margin="0,0,12,0">
 
                             <StackPanel>
@@ -119,23 +119,23 @@
                                            FontWeight="Bold"/>
 
                                 <TextBlock Text="Mulai proyek baru."
-                                           Foreground="#A5AAB5"
+                                           Foreground="#AAB8CB"
                                            Margin="0,8,0,18"/>
 
                                 <Button Content="Proyek Baru"
                                         Width="130"
                                         Height="36"
                                         HorizontalAlignment="Left"
-                                        Background="#3978D5"
+                                        Background="#3478F6"
                                         Foreground="White"
                                         BorderThickness="0"
                                         Click="NewProjectButton_Click"/>
                             </StackPanel>
                         </Border>
 
-                        <Border Background="#252A35"
-                                CornerRadius="10"
-                                Padding="22"
+                        <Border Background="#202B3B"
+                                CornerRadius="12"
+                                Padding="26"
                                 Margin="12,0,0,0">
 
                             <StackPanel>
@@ -145,14 +145,14 @@
                                            FontWeight="Bold"/>
 
                                 <TextBlock Text="Pilih proyek yang sudah ada."
-                                           Foreground="#A5AAB5"
+                                           Foreground="#AAB8CB"
                                            Margin="0,8,0,18"/>
 
                                 <Button Content="Pilih Proyek"
                                         Width="130"
                                         Height="36"
                                         HorizontalAlignment="Left"
-                                        Background="#3978D5"
+                                        Background="#3478F6"
                                         Foreground="White"
                                         BorderThickness="0"
                                         Click="OpenProjectButton_Click"/>
@@ -167,15 +167,15 @@
                                FontWeight="Bold"
                                Margin="0,0,0,15"/>
 
-                    <Border Background="#20232B"
-                            CornerRadius="10"
-                            Padding="18">
+                    <Border Background="#171F2C"
+                            CornerRadius="12"
+                            Padding="22">
 
                         <StackPanel x:Name="RecentProjectsPanel">
 
                             <TextBlock x:Name="EmptyProjectsText"
                                        Text="Belum ada proyek."
-                                       Foreground="#A5AAB5"
+                                       Foreground="#AAB8CB"
                                        FontSize="14"
                                        Margin="0,5"/>
 
@@ -190,18 +190,18 @@
 
                     <TextBlock Text="Semua Proyek"
                                Foreground="White"
-                               FontSize="27"
+                               FontSize="30"
                                FontWeight="Bold"
                                Margin="0,10,0,8"/>
 
                     <TextBlock Text="Cari, urutkan, dan kelola proyek Anda."
-                               Foreground="#A5AAB5"
+                               Foreground="#AAB8CB"
                                FontSize="14"
                                Margin="0,0,0,25"/>
 
-                    <Border Background="#20232B"
-                            CornerRadius="10"
-                            Padding="18">
+                    <Border Background="#171F2C"
+                            CornerRadius="12"
+                            Padding="22">
 
                         <StackPanel>
 
@@ -215,9 +215,9 @@
                                      Height="38"
                                      FontSize="14"
                                      Padding="10,7"
-                                     Background="#17191F"
+                                     Background="#10151F"
                                      Foreground="White"
-                                     BorderBrush="#454B59"
+                                     BorderBrush="#3B4D66"
                                      TextChanged="SearchBox_TextChanged"
                                      ToolTip="Cari berdasarkan nama atau lokasi proyek"/>
 
@@ -228,7 +228,7 @@
                                 </Grid.ColumnDefinitions>
 
                                 <TextBlock Text="Urutkan:"
-                                           Foreground="#A5AAB5"
+                                           Foreground="#AAB8CB"
                                            VerticalAlignment="Center"
                                            Margin="0,0,12,0"/>
 
@@ -256,7 +256,7 @@
                                         Width="100"
                                         Height="32"
                                         DockPanel.Dock="Right"
-                                        Background="#343945"
+                                        Background="#2B3A50"
                                         Foreground="White"
                                         BorderThickness="0"
                                         Click="RefreshAllProjectsButton_Click"/>
@@ -265,7 +265,7 @@
 
                             <TextBlock x:Name="AllProjectsCountText"
                                        Text="0 Proyek"
-                                       Foreground="#A5AAB5"
+                                       Foreground="#AAB8CB"
                                        FontSize="12"
                                        Margin="0,0,0,12"/>
 
@@ -273,7 +273,7 @@
 
                                 <TextBlock x:Name="EmptyAllProjectsText"
                                            Text="Belum ada proyek."
-                                           Foreground="#A5AAB5"
+                                           Foreground="#AAB8CB"
                                            FontSize="14"
                                            Margin="0,5"/>
 
