@@ -1857,7 +1857,7 @@ public partial class EditorView : UserControl
         MouseWheelEventArgs e)
     {
         cameraDistance *= e.Delta > 0 ? 0.85 : 1.15;
-        cameraDistance = Math.Clamp(cameraDistance, 2, 100);
+        cameraDistance = Math.Clamp(cameraDistance, 0.001, 1000000);
 
         UpdateCamera();
     }
@@ -1929,12 +1929,59 @@ public partial class EditorView : UserControl
         object sender,
         RoutedEventArgs e)
     {
-        cameraYaw = 35;
-        cameraPitch = 30;
-        cameraDistance = 12;
-        cameraTarget = new Point3D(0, 1, 0);
+        // Hitung batas semua model yang sedang dirender.
+        Rect3D bounds = Rect3D.Empty;
+
+        foreach (var model in renderedModels.Values)
+        {
+            Rect3D modelBounds = model.Bounds;
+
+            if (!modelBounds.IsEmpty)
+                bounds.Union(modelBounds);
+        }
+
+        // Jika belum ada model, gunakan posisi kamera awal.
+        if (bounds.IsEmpty)
+        {
+            cameraYaw = 35;
+            cameraPitch = 30;
+            cameraDistance = 12;
+            cameraTarget = new Point3D(0, 1, 0);
+
+            UpdateCamera();
+            return;
+        }
+
+        // Pusat seluruh objek menjadi target kamera.
+        cameraTarget = new Point3D(
+            bounds.X + bounds.SizeX / 2,
+            bounds.Y + bounds.SizeY / 2,
+            bounds.Z + bounds.SizeZ / 2);
+
+        // Gunakan setengah diagonal bounding box sebagai radius.
+        double radius = Math.Sqrt(
+            bounds.SizeX * bounds.SizeX +
+            bounds.SizeY * bounds.SizeY +
+            bounds.SizeZ * bounds.SizeZ) / 2;
+
+        radius = Math.Max(radius, 0.01);
+
+        // Sesuaikan jarak kamera dengan Field of View.
+        double halfFov = camera.FieldOfView * Math.PI / 360;
+        cameraDistance = radius / Math.Sin(halfFov) * 1.3;
+
+        cameraDistance = Math.Max(cameraDistance, 0.05);
+
+        camera.NearPlaneDistance =
+            Math.Max(0.001, Math.Min(0.1, radius * 0.01));
+
+        camera.FarPlaneDistance =
+            Math.Max(1000, cameraDistance + radius * 4);
 
         UpdateCamera();
+
+        ConsoleOutput.Text =
+            "Frame All: seluruh objek berhasil ditampilkan.";
     }
 
     public void LoadProject(ProjectInfo project)
