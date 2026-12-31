@@ -14,6 +14,12 @@ public sealed class MaterialData
 
     public bool Transparent { get; set; } = false;
 
+    public string AlphaMode { get; set; } = "OPAQUE";
+
+    public float AlphaCutoff { get; set; } = 0.5f;
+
+    public bool DoubleSided { get; set; } = false;
+
     public byte[]? BaseColorTexture { get; set; }
 
     public string? BaseColorTextureMimeType { get; set; }

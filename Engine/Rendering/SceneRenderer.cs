@@ -65,8 +65,20 @@ public sealed class SceneRenderer
         var materialData = meshRenderer.Material;
         var color = materialData.BaseColor;
 
+        string alphaMode =
+            materialData.AlphaMode.ToUpperInvariant();
+
+        float baseAlpha = Math.Clamp(color.W, 0f, 1f);
+
+        float diffuseAlpha = alphaMode switch
+        {
+            "OPAQUE" => 1f,
+            "MASK" => baseAlpha >= materialData.AlphaCutoff ? 1f : 0f,
+            _ => baseAlpha
+        };
+
         var diffuseColor = Color.FromScRgb(
-            Math.Clamp(color.W, 0f, 1f),
+            diffuseAlpha,
             Math.Clamp(color.X, 0f, 1f),
             Math.Clamp(color.Y, 0f, 1f),
             Math.Clamp(color.Z, 0f, 1f));
@@ -90,7 +102,11 @@ public sealed class SceneRenderer
                 bitmap.EndInit();
                 bitmap.Freeze();
 
-                var tintedBitmap = CreateTintedBitmap(bitmap, color);
+                var tintedBitmap = CreateTintedBitmap(
+                    bitmap,
+                    color,
+                    alphaMode,
+                    materialData.AlphaCutoff);
 
                 var imageBrush = new ImageBrush(tintedBitmap)
                 {
@@ -149,7 +165,9 @@ public sealed class SceneRenderer
 
     private static BitmapSource CreateTintedBitmap(
         BitmapSource source,
-        System.Numerics.Vector4 tint)
+        System.Numerics.Vector4 tint,
+        string alphaMode,
+        float alphaCutoff)
     {
         var converted = new FormatConvertedBitmap(
             source,
@@ -174,7 +192,27 @@ public sealed class SceneRenderer
             pixels[i] = (byte)(pixels[i] * blue);
             pixels[i + 1] = (byte)(pixels[i + 1] * green);
             pixels[i + 2] = (byte)(pixels[i + 2] * red);
-            pixels[i + 3] = (byte)(pixels[i + 3] * alpha);
+
+            float textureAlpha = pixels[i + 3] / 255f;
+            float combinedAlpha = textureAlpha * alpha;
+
+            if (alphaMode == "OPAQUE")
+            {
+                pixels[i + 3] = 255;
+            }
+            else if (alphaMode == "MASK")
+            {
+                pixels[i + 3] =
+                    combinedAlpha >= alphaCutoff ? (byte)255 : (byte)0;
+            }
+            else
+            {
+                pixels[i + 3] =
+                    (byte)Math.Clamp(
+                        combinedAlpha * 255f,
+                        0f,
+                        255f);
+            }
         }
 
         var result = BitmapSource.Create(

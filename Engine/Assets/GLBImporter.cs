@@ -217,6 +217,9 @@ public static class GLBImporter
             Metallic = Math.Clamp(metallic, 0f, 1f),
             Roughness = Math.Clamp(roughness, 0f, 1f),
             Transparent = source.Alpha.ToString() != "OPAQUE",
+            AlphaMode = source.Alpha.ToString().ToUpperInvariant(),
+            AlphaCutoff = Math.Clamp(source.AlphaCutoff, 0f, 1f),
+            DoubleSided = source.DoubleSided,
             BaseColorTexture = textureBytes,
             BaseColorTextureMimeType = textureMimeType,
             TextureCoordinate = textureCoordinate
